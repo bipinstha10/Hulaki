@@ -85,6 +85,10 @@ body {
   color: #1b2333;
 }
 
+.menu-button {
+  display: none;
+}
+
 .nav {
   margin-left: auto;
   display: flex;
@@ -825,10 +829,75 @@ body {
   animation: blink 1.1s infinite;
 }
 
+/* Phones: the links open from a menu button. This part is not in the design file. */
 @media (max-width: 640px) {
+  .site-header {
+    position: relative;
+    z-index: 1;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .site-header .btn-small {
+    margin-left: auto;
+  }
+
+  .menu-button {
+    order: 1;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: #1b2333;
+    cursor: pointer;
+  }
+
   .nav {
-    order: 3;
-    width: 100%;
+    display: none;
+  }
+
+  .nav-open {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: grid;
+    gap: 0;
+    padding: 8px 0 16px;
+    border-top: 1px solid #dce8f0;
+    border-radius: 0 0 32px 32px;
+    background: #ffffff;
+    box-shadow: 0 24px 32px rgb(27 35 51 / 0.16);
+    font-size: 18px;
+  }
+
+  .nav a {
+    min-height: 56px;
+    padding: 0 24px;
+  }
+
+  .nav a:hover {
+    background: #eef2f5;
+  }
+
+  .nav a:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+@media (max-width: 359px) {
+  .site-header {
+    padding: 20px 16px;
+  }
+
+  .site-header .btn-small {
+    padding: 0 16px;
   }
 }
 
