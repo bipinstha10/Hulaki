@@ -39,7 +39,10 @@ form {
 }
 
 input,
+select,
+textarea,
 button {
+  width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
@@ -55,12 +58,30 @@ button {
 }
 
 button.quiet {
+  width: auto;
   background: none;
   color: var(--accent);
 }
 
 button:disabled {
   opacity: 0.6;
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.video {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.9rem;
 }
 
 ul {

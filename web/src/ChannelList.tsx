@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Channel } from "../../src/models/channel";
 import { api } from "./api";
-
-const SERVICE_NAMES = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
+import { SERVICE_NAMES } from "./labels";
 
 export function ChannelList() {
   const [channels, setChannels] = useState<Channel[] | null>(null);

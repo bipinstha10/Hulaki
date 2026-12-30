@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { ChannelList } from "./ChannelList";
+import { Dashboard } from "./Dashboard";
 import { LoginForm } from "./LoginForm";
 
 export function App() {
@@ -44,7 +44,7 @@ export function App() {
         )}
       </header>
       {error && <p role="alert">{error}</p>}
-      {username ? <ChannelList /> : <LoginForm onSignedIn={setUsername} />}
+      {username ? <Dashboard /> : <LoginForm onSignedIn={setUsername} />}
     </main>
   );
 }

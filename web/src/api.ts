@@ -1,4 +1,10 @@
 import type { Channel } from "../../src/models/channel";
+import type { VideoWithPosts } from "../../src/models/video";
+
+export type Video = Omit<VideoWithPosts, "createdAt" | "assetUploadedAt"> & {
+  createdAt: string;
+  assetUploadedAt: string | null;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -31,4 +37,5 @@ export const api = {
     request<{ username: string }>("POST", "/api/login", { username, password }),
   logout: () => request<void>("POST", "/api/logout"),
   channels: () => request<Channel[]>("GET", "/api/channels"),
+  videos: () => request<Video[]>("GET", "/api/videos"),
 };
