@@ -10,4 +10,8 @@ export function addPublishRoutes(app: FastifyInstance, { publishService }: Publi
   app.post("/api/videos/:id/buffer-upload", async (request) => ({
     assetId: await publishService.uploadVideo(readId(request.params)),
   }));
+
+  app.post("/api/videos/:id/drafts", async (request) =>
+    publishService.createYoutubeDraft(readId(request.params)),
+  );
 }

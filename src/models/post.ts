@@ -6,6 +6,8 @@ export type Service = (typeof SERVICES)[number];
 export type PostStatus = (typeof POST_STATUSES)[number];
 export type PostMode = (typeof POST_MODES)[number];
 
+export type PostResult = Pick<Post, "status" | "mode" | "bufferPostId" | "error">;
+
 export interface Post {
   id: string;
   videoId: string;

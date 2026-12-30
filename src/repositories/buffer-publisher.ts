@@ -9,6 +9,7 @@ import {
 import { MESSAGES } from "../constants/messages.js";
 import type { Publisher } from "../interfaces/publisher.js";
 import type { Channel } from "../models/channel.js";
+import type { Draft } from "../models/draft.js";
 import { PublisherError } from "../models/errors.js";
 import { SERVICES } from "../models/post.js";
 
@@ -22,6 +23,28 @@ const LIST_CHANNELS = `
     }
   }
 `;
+
+const CREATE_POST = `
+  mutation CreatePost($input: CreatePostInput!) {
+    createPost(input: $input) {
+      ... on PostActionSuccess {
+        post {
+          id
+        }
+      }
+      ... on MutationError {
+        message
+      }
+    }
+  }
+`;
+
+const createPostSchema = z.object({
+  createPost: z.union([
+    z.object({ post: z.object({ id: z.string().min(1) }) }),
+    z.object({ message: z.string() }),
+  ]),
+});
 
 const channelsSchema = z.object({
   channels: z.array(
@@ -44,6 +67,18 @@ const UPLOAD_ERRORS: Record<number, string> = {
   422: MESSAGES.bufferVideoRejected,
   429: MESSAGES.bufferTooManyUploads,
 };
+
+function youtubeMetadata(draft: Draft) {
+  return {
+    youtube: {
+      title: draft.title,
+      categoryId: draft.youtubeCategory,
+      type: draft.youtubeType === "short" ? "short" : "regularVideo",
+      madeForKids: draft.madeForKids,
+      isAiGenerated: draft.aiGenerated,
+    },
+  };
+}
 
 function toBase64(text: string) {
   return Buffer.from(text).toString("base64");
@@ -95,6 +130,36 @@ export class BufferPublisher implements Publisher {
     }
 
     return assetSchema.parse(JSON.parse(body)).id;
+  }
+
+  async createDraft(draft: Draft): Promise<string> {
+    const result = await this.sendDraft({
+      channelId: draft.channelId,
+      text: draft.caption,
+      schedulingType: "automatic",
+      mode: "addToQueue",
+      saveToDraft: true,
+      assets: [{ video: { id: draft.assetId } }],
+      metadata: youtubeMetadata(draft),
+    });
+
+    if ("message" in result) {
+      throw new PublisherError(`${MESSAGES.bufferRefusedPost} ${result.message}`);
+    }
+
+    return result.post.id;
+  }
+
+  private async sendDraft(input: object) {
+    try {
+      return createPostSchema.parse(await this.query(CREATE_POST, { input })).createPost;
+    } catch (error) {
+      if (error instanceof PublisherError && error.message === MESSAGES.bufferKeyRejected) {
+        throw error;
+      }
+
+      throw new PublisherError(MESSAGES.bufferResultUnknown, { cause: error });
+    }
   }
 
   private async query(query: string, variables: object): Promise<unknown> {

@@ -18,5 +18,11 @@ export const MESSAGES = {
   bufferVideoRejected: "Buffer could not read this video.",
   bufferTooManyUploads: "Too many uploads to Buffer. Wait a few minutes and try again.",
   bufferVideoTooLarge: "Videos over 100 MB cannot be sent to Buffer yet.",
+  bufferRefusedPost: "Buffer refused the post:",
+  bufferResultUnknown: "Buffer did not confirm the draft. Check your drafts in Buffer before trying again.",
+  channelNotConnected: "This channel is not connected in Buffer.",
+  missingTitle: "Add a title first.",
+  missingCaption: "Add a caption first.",
+  alreadySent: "This was already sent to Buffer.",
   notFound: "Not found.",
 } as const;

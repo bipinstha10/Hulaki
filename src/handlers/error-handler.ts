@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import { MESSAGES } from "../constants/messages.js";
 import {
+  PostNotAllowedError,
   PublisherError,
   UnsupportedVideoError,
   VideoNotFoundError,
@@ -19,6 +20,10 @@ export function addErrorHandler(app: FastifyInstance) {
 
     if (error instanceof VideoNotFoundError) {
       return reply.code(404).send({ error: MESSAGES.videoNotFound });
+    }
+
+    if (error instanceof PostNotAllowedError) {
+      return reply.code(409).send({ error: error.message });
     }
 
     if (error instanceof PublisherError) {

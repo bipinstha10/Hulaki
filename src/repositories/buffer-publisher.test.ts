@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { MESSAGES } from "../constants/messages.js";
+import type { Draft } from "../models/draft.js";
 import { BufferPublisher } from "./buffer-publisher.js";
 
 const channel = { id: "c1", name: "My channel", service: "youtube", isQueuePaused: false };
@@ -106,4 +107,57 @@ test("a video over 100 MB is refused before sending", async () => {
   await expect(publisher.uploadVideo(large, "story.mp4")).rejects.toThrow(
     MESSAGES.bufferVideoTooLarge,
   );
+});
+
+const draft: Draft = {
+  channelId: "c1",
+  service: "youtube",
+  assetId: "a1",
+  caption: "मेरो कथा",
+  title: "एक्लो आमा",
+  youtubeCategory: "1",
+  youtubeType: "regular",
+  madeForKids: false,
+  aiGenerated: true,
+};
+
+test("a YouTube post is always saved as a draft", async () => {
+  reply = { status: 200, body: JSON.stringify({ data: { createPost: { post: { id: "p1" } } } }) };
+
+  expect(await publisher.createDraft(draft)).toBe("p1");
+  expect(JSON.parse(received.body.toString()).variables.input).toEqual({
+    channelId: "c1",
+    text: "मेरो कथा",
+    schedulingType: "automatic",
+    mode: "addToQueue",
+    saveToDraft: true,
+    assets: [{ video: { id: "a1" } }],
+    metadata: {
+      youtube: {
+        title: "एक्लो आमा",
+        categoryId: "1",
+        type: "regularVideo",
+        madeForKids: false,
+        isAiGenerated: true,
+      },
+    },
+  });
+});
+
+test("Buffer's reason for refusing a post is passed on", async () => {
+  reply = {
+    status: 200,
+    body: JSON.stringify({ data: { createPost: { message: "Asset a1 not found." } } }),
+  };
+
+  await expect(publisher.createDraft(draft)).rejects.toThrow("Asset a1 not found.");
+});
+
+test.each([
+  ["a server error", 500, "{}"],
+  ["a reply without a post", 200, JSON.stringify({ data: { createPost: {} } })],
+])("%s means the result is unknown", async (_case, status, body) => {
+  reply = { status, body };
+
+  await expect(publisher.createDraft(draft)).rejects.toThrow(MESSAGES.bufferResultUnknown);
 });

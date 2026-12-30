@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.js";
 import { posts, videos } from "../db/schema.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
-import { SERVICES } from "../models/post.js";
+import { SERVICES, type PostResult } from "../models/post.js";
 import type { NewVideo, VideoChanges, VideoWithPosts } from "../models/video.js";
 
 export class PostgresVideoRepository implements VideoRepository {
@@ -81,6 +81,10 @@ export class PostgresVideoRepository implements VideoRepository {
       .update(videos)
       .set({ bufferAssetId: assetId, assetUploadedAt: uploadedAt })
       .where(eq(videos.id, id));
+  }
+
+  async savePostResult(postId: string, result: PostResult): Promise<void> {
+    await this.database.update(posts).set(result).where(eq(posts.id, postId));
   }
 
   async delete(id: string): Promise<void> {

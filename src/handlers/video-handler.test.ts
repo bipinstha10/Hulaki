@@ -182,6 +182,7 @@ test("a failed database save removes the file", async () => {
     create: () => Promise.reject(new Error("database is down")),
     list: () => Promise.resolve([]),
     saveAsset: async () => {},
+    savePostResult: async () => {},
     findById: () => Promise.resolve(null),
     update: () => Promise.resolve(),
     delete: () => Promise.resolve(),
@@ -338,4 +339,52 @@ test("a video is uploaded to Buffer once and reused for six days", async () => {
 
 test("an unknown video cannot be uploaded to Buffer", async () => {
   expect((await uploadToBuffer(randomUUID())).statusCode).toBe(404);
+});
+
+function createDraft(id: string) {
+  return app.inject({
+    method: "POST",
+    url: `/api/videos/${id}/drafts`,
+    headers: sameSite,
+    cookies: { [SESSION_COOKIE]: token },
+  });
+}
+
+test("a YouTube draft is created once, with the title and caption", async () => {
+  const { id } = (await upload(videoForm(randomBytes(16)))).json();
+
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions: { youtube: "मेरो कथा" } });
+
+  const response = await createDraft(id);
+  const youtube = response.json().posts.find((post: { service: string }) => post.service === "youtube");
+
+  expect(response.statusCode).toBe(200);
+  expect(youtube).toMatchObject({ status: "sent", mode: "draft", bufferPostId: "post-1" });
+  expect(publisher.drafts).toHaveLength(1);
+  expect(publisher.drafts[0]).toMatchObject({
+    channelId: "channel-1",
+    service: "youtube",
+    title: "एक्लो आमा",
+    caption: "मेरो कथा",
+    youtubeType: "short",
+  });
+
+  expect((await createDraft(id)).statusCode).toBe(409);
+  expect(publisher.drafts).toHaveLength(1);
+});
+
+test.each([
+  ["title", { details: {}, captions: { youtube: "मेरो कथा" } }, MESSAGES.missingTitle],
+  ["caption", { details: { title: "एक्लो आमा" }, captions: {} }, MESSAGES.missingCaption],
+])("a draft without a %s is refused before anything is uploaded", async (_field, changes, message) => {
+  const { id } = (await upload(videoForm(randomBytes(16)))).json();
+  const uploadsBefore = publisher.uploads.length;
+
+  await videos.update(id, changes);
+
+  const response = await createDraft(id);
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json().error).toBe(message);
+  expect(publisher.uploads).toHaveLength(uploadsBefore);
 });
