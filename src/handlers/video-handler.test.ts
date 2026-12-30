@@ -11,6 +11,7 @@ import { SESSION_COOKIE } from "../constants/auth.js";
 import { MESSAGES } from "../constants/messages.js";
 import { posts } from "../db/schema.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
+import type { Post } from "../models/post.js";
 import type { VideoWithPosts } from "../models/video.js";
 import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
@@ -341,7 +342,9 @@ test("an unknown video cannot be uploaded to Buffer", async () => {
   expect((await uploadToBuffer(randomUUID())).statusCode).toBe(404);
 });
 
-function createDraft(id: string) {
+const captions = { youtube: "युट्युब", tiktok: "टिकटक", instagram: "इन्स्टाग्राम" };
+
+function createDrafts(id: string) {
   return app.inject({
     method: "POST",
     url: `/api/videos/${id}/drafts`,
@@ -350,41 +353,76 @@ function createDraft(id: string) {
   });
 }
 
-test("a YouTube draft is created once, with the title and caption", async () => {
-  const { id } = (await upload(videoForm(randomBytes(16)))).json();
-
-  await videos.update(id, { details: { title: "एक्लो आमा" }, captions: { youtube: "मेरो कथा" } });
-
-  const response = await createDraft(id);
-  const youtube = response.json().posts.find((post: { service: string }) => post.service === "youtube");
-
-  expect(response.statusCode).toBe(200);
-  expect(youtube).toMatchObject({ status: "sent", mode: "draft", bufferPostId: "post-1" });
-  expect(publisher.drafts).toHaveLength(1);
-  expect(publisher.drafts[0]).toMatchObject({
-    channelId: "channel-1",
-    service: "youtube",
-    title: "एक्लो आमा",
-    caption: "मेरो कथा",
-    youtubeType: "short",
-  });
-
-  expect((await createDraft(id)).statusCode).toBe(409);
-  expect(publisher.drafts).toHaveLength(1);
-});
-
-test.each([
-  ["title", { details: {}, captions: { youtube: "मेरो कथा" } }, MESSAGES.missingTitle],
-  ["caption", { details: { title: "एक्लो आमा" }, captions: {} }, MESSAGES.missingCaption],
-])("a draft without a %s is refused before anything is uploaded", async (_field, changes, message) => {
+test("one request creates a draft on each channel, using one upload", async () => {
   const { id } = (await upload(videoForm(randomBytes(16)))).json();
   const uploadsBefore = publisher.uploads.length;
 
+  publisher.drafts.length = 0;
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+
+  const response = await createDrafts(id);
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json().posts).toHaveLength(3);
+
+  for (const post of response.json().posts) {
+    expect(post).toMatchObject({ status: "sent", mode: "draft", error: null });
+  }
+
+  expect(new Set(response.json().posts.map((post: Post) => post.bufferPostId)).size).toBe(3);
+  expect(publisher.uploads).toHaveLength(uploadsBefore + 1);
+  expect(publisher.drafts).toHaveLength(3);
+
+  for (const service of ["youtube", "tiktok", "instagram"] as const) {
+    expect(publisher.drafts).toContainEqual(
+      expect.objectContaining({
+        service,
+        channelId: `${service}-channel`,
+        caption: captions[service],
+        title: "एक्लो आमा",
+      }),
+    );
+  }
+
+  expect((await createDrafts(id)).statusCode).toBe(409);
+  expect(publisher.drafts).toHaveLength(3);
+});
+
+test("a channel that already has its draft is skipped", async () => {
+  const { id, posts: saved } = (await upload(videoForm(randomBytes(16)))).json();
+  const youtube = saved.find((post: Post) => post.service === "youtube");
+
+  publisher.drafts.length = 0;
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+  await videos.savePostResult(youtube.id, {
+    status: "sent",
+    mode: "draft",
+    bufferPostId: "earlier",
+    error: null,
+  });
+
+  expect((await createDrafts(id)).statusCode).toBe(200);
+  expect(publisher.drafts.map(({ service }) => service).sort()).toEqual(["instagram", "tiktok"]);
+});
+
+test.each([
+  ["title", { details: {}, captions }, MESSAGES.missingTitle],
+  [
+    "TikTok caption",
+    { details: { title: "एक्लो आमा" }, captions: { ...captions, tiktok: "" } },
+    MESSAGES.missingCaption,
+  ],
+])("drafts without a %s are refused before anything is sent", async (_field, changes, message) => {
+  const { id } = (await upload(videoForm(randomBytes(16)))).json();
+  const uploadsBefore = publisher.uploads.length;
+  const draftsBefore = publisher.drafts.length;
+
   await videos.update(id, changes);
 
-  const response = await createDraft(id);
+  const response = await createDrafts(id);
 
   expect(response.statusCode).toBe(409);
   expect(response.json().error).toBe(message);
   expect(publisher.uploads).toHaveLength(uploadsBefore);
+  expect(publisher.drafts).toHaveLength(draftsBefore);
 });

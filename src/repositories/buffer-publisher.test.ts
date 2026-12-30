@@ -144,6 +144,20 @@ test("a YouTube post is always saved as a draft", async () => {
   });
 });
 
+test.each([
+  ["instagram", { instagram: { type: "reel", shouldShareToFeed: true, isAiGenerated: true } }],
+  ["tiktok", { tiktok: { isAiGenerated: true } }],
+] as const)("a post for %s is a draft with its own settings", async (service, metadata) => {
+  reply = { status: 200, body: JSON.stringify({ data: { createPost: { post: { id: "p1" } } } }) };
+
+  await publisher.createDraft({ ...draft, service });
+
+  const { input } = JSON.parse(received.body.toString()).variables;
+
+  expect(input.saveToDraft).toBe(true);
+  expect(input.metadata).toEqual(metadata);
+});
+
 test("Buffer's reason for refusing a post is passed on", async () => {
   reply = {
     status: 200,

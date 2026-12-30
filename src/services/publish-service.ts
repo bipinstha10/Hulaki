@@ -22,47 +22,55 @@ export class PublishService {
     return this.ensureAsset(await this.find(id));
   }
 
-  async createYoutubeDraft(id: string): Promise<VideoWithPosts> {
+  async createDrafts(id: string): Promise<VideoWithPosts> {
     const video = await this.find(id);
-    const post = video.posts.find(({ service }) => service === "youtube");
+    const { title } = video;
+    const posts = video.posts.filter(({ status }) => status === "pending" || status === "failed");
 
-    if (!post || post.status === "sending" || post.status === "sent") {
+    if (posts.length === 0) {
       throw new PostNotAllowedError(MESSAGES.alreadySent);
     }
 
-    if (!video.title) {
+    if (!title) {
       throw new PostNotAllowedError(MESSAGES.missingTitle);
     }
 
-    if (!post.caption) {
+    if (posts.some(({ caption }) => !caption)) {
       throw new PostNotAllowedError(MESSAGES.missingCaption);
     }
 
     const channels = await this.publisher.listChannels();
-    const channel = channels.find(({ service }) => service === post.service);
+    const targets = posts.map((post) => {
+      const channel = channels.find(({ service }) => service === post.service);
 
-    if (!channel) {
-      throw new PostNotAllowedError(MESSAGES.channelNotConnected);
+      if (!channel) {
+        throw new PostNotAllowedError(MESSAGES.channelNotConnected);
+      }
+
+      return { post, channelId: channel.id };
+    });
+    const assetId = await this.ensureAsset(video);
+
+    for (const { post, channelId } of targets) {
+      const bufferPostId = await this.publisher.createDraft({
+        channelId,
+        service: post.service,
+        assetId,
+        caption: post.caption,
+        title,
+        youtubeCategory: video.youtubeCategory,
+        youtubeType: video.youtubeType,
+        madeForKids: video.madeForKids,
+        aiGenerated: video.aiGenerated,
+      });
+
+      await this.videos.savePostResult(post.id, {
+        status: "sent",
+        mode: "draft",
+        bufferPostId,
+        error: null,
+      });
     }
-
-    const bufferPostId = await this.publisher.createDraft({
-      channelId: channel.id,
-      service: post.service,
-      assetId: await this.ensureAsset(video),
-      caption: post.caption,
-      title: video.title,
-      youtubeCategory: video.youtubeCategory,
-      youtubeType: video.youtubeType,
-      madeForKids: video.madeForKids,
-      aiGenerated: video.aiGenerated,
-    });
-
-    await this.videos.savePostResult(post.id, {
-      status: "sent",
-      mode: "draft",
-      bufferPostId,
-      error: null,
-    });
 
     return this.find(id);
   }

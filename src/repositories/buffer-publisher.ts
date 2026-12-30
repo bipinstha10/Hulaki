@@ -68,16 +68,25 @@ const UPLOAD_ERRORS: Record<number, string> = {
   429: MESSAGES.bufferTooManyUploads,
 };
 
-function youtubeMetadata(draft: Draft) {
-  return {
-    youtube: {
-      title: draft.title,
-      categoryId: draft.youtubeCategory,
-      type: draft.youtubeType === "short" ? "short" : "regularVideo",
-      madeForKids: draft.madeForKids,
-      isAiGenerated: draft.aiGenerated,
-    },
-  };
+function buildMetadata(draft: Draft) {
+  const isAiGenerated = draft.aiGenerated;
+
+  switch (draft.service) {
+    case "youtube":
+      return {
+        youtube: {
+          title: draft.title,
+          categoryId: draft.youtubeCategory,
+          type: draft.youtubeType === "short" ? "short" : "regularVideo",
+          madeForKids: draft.madeForKids,
+          isAiGenerated,
+        },
+      };
+    case "instagram":
+      return { instagram: { type: "reel", shouldShareToFeed: true, isAiGenerated } };
+    case "tiktok":
+      return { tiktok: { isAiGenerated } };
+  }
 }
 
 function toBase64(text: string) {
@@ -140,7 +149,7 @@ export class BufferPublisher implements Publisher {
       mode: "addToQueue",
       saveToDraft: true,
       assets: [{ video: { id: draft.assetId } }],
-      metadata: youtubeMetadata(draft),
+      metadata: buildMetadata(draft),
     });
 
     if ("message" in result) {

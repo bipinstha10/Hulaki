@@ -20,9 +20,9 @@ export const MESSAGES = {
   bufferVideoTooLarge: "Videos over 100 MB cannot be sent to Buffer yet.",
   bufferRefusedPost: "Buffer refused the post:",
   bufferResultUnknown: "Buffer did not confirm the draft. Check your drafts in Buffer before trying again.",
-  channelNotConnected: "This channel is not connected in Buffer.",
+  channelNotConnected: "Connect YouTube, TikTok and Instagram in Buffer first.",
   missingTitle: "Add a title first.",
-  missingCaption: "Add a caption first.",
+  missingCaption: "Add a caption for every channel first.",
   alreadySent: "This was already sent to Buffer.",
   notFound: "Not found.",
 } as const;

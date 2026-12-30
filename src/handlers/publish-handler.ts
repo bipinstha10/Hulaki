@@ -12,6 +12,6 @@ export function addPublishRoutes(app: FastifyInstance, { publishService }: Publi
   }));
 
   app.post("/api/videos/:id/drafts", async (request) =>
-    publishService.createYoutubeDraft(readId(request.params)),
+    publishService.createDrafts(readId(request.params)),
   );
 }
