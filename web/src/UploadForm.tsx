@@ -21,6 +21,7 @@ interface UploadFormProps {
 
 export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
   const [percent, setPercent] = useState<number | null>(null);
+  const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -67,7 +68,14 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
         </label>
         <label>
           Video
-          <input name="video" type="file" accept={VIDEO_EXTENSIONS.join(",")} required />
+          <input
+            name="video"
+            type="file"
+            accept={VIDEO_EXTENSIONS.join(",")}
+            required
+            onChange={({ target }) => setFileName(target.files?.[0]?.name ?? "")}
+          />
+          {fileName && <small className="file-name">{fileName}</small>}
         </label>
         {error && <p role="alert">{error}</p>}
         {percent !== null && <progress value={percent} max={100} aria-label="Upload progress" />}
