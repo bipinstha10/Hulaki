@@ -2,10 +2,12 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app.js";
 import { SESSION_COOKIE } from "../constants/auth.js";
+import { MESSAGES } from "../constants/messages.js";
 import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
 import { AuthService } from "../services/auth-service.js";
@@ -13,6 +15,7 @@ import { VideoService } from "../services/video-service.js";
 import { connectToTestDatabase } from "../testing/database.js";
 
 const owner = { username: "owner", password: "a-long-test-password" };
+const MAX_TEST_BYTES = 6 * 1024 * 1024;
 const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
@@ -27,7 +30,7 @@ beforeAll(async () => {
   token = (await authService.signIn(owner))!;
   app = await buildApp({
     authService,
-    videoService: new VideoService(new DiskMediaStorage(mediaDir)),
+    videoService: new VideoService(new DiskMediaStorage(mediaDir), MAX_TEST_BYTES),
     username: owner.username,
     secureCookie: false,
   });
@@ -75,5 +78,46 @@ test("a signed-out upload is rejected and saves nothing", async () => {
   const response = await upload(videoForm(new Uint8Array(10)), { [SESSION_COOKIE]: "made-up" });
 
   expect(response.statusCode).toBe(401);
+  expect(await readdir(mediaDir)).toEqual(before);
+});
+
+test.each(["notes.txt", "video.avi", "video.mp4.exe", "video"])(
+  "%s is rejected and leaves no file",
+  async (name) => {
+    const before = await readdir(mediaDir);
+    const response = await upload(videoForm(new Uint8Array(10), name));
+
+    expect(response.statusCode).toBe(415);
+    expect(response.json()).toEqual({ error: MESSAGES.unsupportedVideo });
+    expect(await readdir(mediaDir)).toEqual(before);
+  },
+);
+
+test("a video over the limit is rejected and leaves no file", async () => {
+  const before = await readdir(mediaDir);
+  const response = await upload(videoForm(new Uint8Array(MAX_TEST_BYTES + 1)));
+
+  expect(response.statusCode).toBe(413);
+  expect(response.json()).toEqual({ error: MESSAGES.videoTooLarge });
+  expect(await readdir(mediaDir)).toEqual(before);
+});
+
+test("a video of exactly the limit is accepted", async () => {
+  const response = await upload(videoForm(new Uint8Array(MAX_TEST_BYTES)));
+
+  expect(response.statusCode).toBe(201);
+});
+
+test("an upload that stops halfway leaves no file", async () => {
+  const before = await readdir(mediaDir);
+  const interrupted = Readable.from(
+    (async function* () {
+      yield Buffer.alloc(1024);
+      throw new Error("connection lost");
+    })(),
+  );
+  const save = new DiskMediaStorage(mediaDir).save(interrupted, ".mp4", MAX_TEST_BYTES);
+
+  await expect(save).rejects.toThrow("connection lost");
   expect(await readdir(mediaDir)).toEqual(before);
 });

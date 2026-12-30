@@ -4,5 +4,9 @@ export const MESSAGES = {
   missingCredentials: "Enter a username and password.",
   crossSiteBlocked: "This request came from another site and was blocked.",
   missingVideo: "Choose a video to upload.",
+  unsupportedVideo: "Use an MP4, MOV, M4V or WebM video.",
+  videoTooLarge: "The video is larger than 1 GB.",
+  invalidRequest: "The request is not valid.",
+  serverError: "Something went wrong.",
   notFound: "Not found.",
 } as const;
