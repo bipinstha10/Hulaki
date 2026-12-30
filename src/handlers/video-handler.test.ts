@@ -8,8 +8,10 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app.js";
 import { SESSION_COOKIE } from "../constants/auth.js";
 import { MESSAGES } from "../constants/messages.js";
+import type { VideoRepository } from "../interfaces/video-repository.js";
 import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
+import { PostgresVideoRepository } from "../repositories/postgres-video-repository.js";
 import { AuthService } from "../services/auth-service.js";
 import { VideoService } from "../services/video-service.js";
 import { connectToTestDatabase } from "../testing/database.js";
@@ -19,6 +21,7 @@ const MAX_TEST_BYTES = 6 * 1024 * 1024;
 const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
+const videos = new PostgresVideoRepository(database);
 let app: FastifyInstance;
 let mediaDir: string;
 let token: string;
@@ -30,7 +33,7 @@ beforeAll(async () => {
   token = (await authService.signIn(owner))!;
   app = await buildApp({
     authService,
-    videoService: new VideoService(new DiskMediaStorage(mediaDir), MAX_TEST_BYTES),
+    videoService: new VideoService(new DiskMediaStorage(mediaDir), videos, MAX_TEST_BYTES),
     username: owner.username,
     secureCookie: false,
   });
@@ -46,8 +49,18 @@ function upload(form: FormData, cookies = { [SESSION_COOKIE]: token }) {
   return app.inject({ method: "POST", url: "/api/videos", payload: form, headers: sameSite, cookies });
 }
 
-function videoForm(content: Uint8Array<ArrayBuffer>, name = "My Story.MP4") {
+const details = { story: "एउटा सानो कथा", language: "both" };
+
+function videoForm(
+  content: Uint8Array<ArrayBuffer>,
+  name = "My Story.MP4",
+  fields: Record<string, string> = details,
+) {
   const form = new FormData();
+
+  for (const [field, value] of Object.entries(fields)) {
+    form.append(field, value);
+  }
 
   form.append("video", new Blob([content]), name);
 
@@ -119,5 +132,49 @@ test("an upload that stops halfway leaves no file", async () => {
   const save = new DiskMediaStorage(mediaDir).save(interrupted, ".mp4", MAX_TEST_BYTES);
 
   await expect(save).rejects.toThrow("connection lost");
+  expect(await readdir(mediaDir)).toEqual(before);
+});
+
+test("an upload saves one video with three pending posts", async () => {
+  const response = await upload(videoForm(new Uint8Array(10)));
+  const saved = await videos.findById(response.json().id);
+
+  expect(saved).toMatchObject({ ...details, originalName: "My Story.MP4", size: 10 });
+  expect(saved?.posts.map((post) => [post.service, post.status]).sort()).toEqual([
+    ["instagram", "pending"],
+    ["tiktok", "pending"],
+    ["youtube", "pending"],
+  ]);
+});
+
+test.each<[string, Record<string, string>]>([
+  ["no story", { language: "nepali" }],
+  ["an empty story", { story: "   ", language: "nepali" }],
+  ["no language", { story: "A story" }],
+  ["an unknown language", { story: "A story", language: "french" }],
+])("an upload with %s is rejected and leaves no file", async (_problem, fields) => {
+  const before = await readdir(mediaDir);
+  const response = await upload(videoForm(new Uint8Array(10), "story.mp4", fields));
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ error: MESSAGES.missingDetails });
+  expect(await readdir(mediaDir)).toEqual(before);
+});
+
+test("a failed database save removes the file", async () => {
+  const before = await readdir(mediaDir);
+  const brokenVideos: VideoRepository = {
+    create: () => Promise.reject(new Error("database is down")),
+    findById: () => Promise.resolve(null),
+  };
+  const service = new VideoService(new DiskMediaStorage(mediaDir), brokenVideos);
+  const saving = service.upload({
+    originalName: "story.mp4",
+    story: "A story",
+    language: "english",
+    content: Readable.from([Buffer.alloc(10)]),
+  });
+
+  await expect(saving).rejects.toThrow("database is down");
   expect(await readdir(mediaDir)).toEqual(before);
 });

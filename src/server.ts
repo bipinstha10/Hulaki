@@ -5,6 +5,7 @@ import { createDatabase, createPool } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
 import { DiskMediaStorage } from "./repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "./repositories/postgres-session-repository.js";
+import { PostgresVideoRepository } from "./repositories/postgres-video-repository.js";
 import { AuthService } from "./services/auth-service.js";
 import { VideoService } from "./services/video-service.js";
 
@@ -14,7 +15,10 @@ const database = createDatabase(pool);
 const owner = { username: config.username, password: config.password };
 const app = await buildApp({
   authService: new AuthService(owner, new PostgresSessionRepository(database)),
-  videoService: new VideoService(new DiskMediaStorage(config.mediaDir)),
+  videoService: new VideoService(
+    new DiskMediaStorage(config.mediaDir),
+    new PostgresVideoRepository(database),
+  ),
   username: config.username,
   secureCookie: config.isProduction,
 });

@@ -5,6 +5,7 @@ import { buildApp } from "./app.js";
 import { SESSION_COOKIE } from "./constants/auth.js";
 import { DiskMediaStorage } from "./repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "./repositories/postgres-session-repository.js";
+import { PostgresVideoRepository } from "./repositories/postgres-video-repository.js";
 import { AuthService } from "./services/auth-service.js";
 import { VideoService } from "./services/video-service.js";
 import { connectToTestDatabase } from "./testing/database.js";
@@ -14,7 +15,10 @@ const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
 const authService = new AuthService(owner, new PostgresSessionRepository(database));
-const videoService = new VideoService(new DiskMediaStorage(tmpdir()));
+const videoService = new VideoService(
+  new DiskMediaStorage(tmpdir()),
+  new PostgresVideoRepository(database),
+);
 let app: FastifyInstance;
 
 beforeAll(async () => {

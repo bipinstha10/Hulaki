@@ -44,4 +44,8 @@ export class DiskMediaStorage implements MediaStorage {
 
     return { storedName, size: file.bytesWritten };
   }
+
+  async delete(storedName: string): Promise<void> {
+    await rm(path.join(this.folder, storedName), { force: true });
+  }
 }

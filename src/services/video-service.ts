@@ -1,27 +1,40 @@
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from "../constants/media.js";
-import type { MediaStorage, StoredFile } from "../interfaces/media-storage.js";
+import type { MediaStorage } from "../interfaces/media-storage.js";
+import type { VideoRepository } from "../interfaces/video-repository.js";
 import { UnsupportedVideoError } from "../models/errors.js";
+import type { Language, VideoWithPosts } from "../models/video.js";
 
 export interface VideoUpload {
   originalName: string;
+  story: string;
+  language: Language;
   content: Readable;
 }
 
 export class VideoService {
   constructor(
     private readonly storage: MediaStorage,
+    private readonly videos: VideoRepository,
     private readonly maxBytes = MAX_VIDEO_BYTES,
   ) {}
 
-  async upload({ originalName, content }: VideoUpload): Promise<StoredFile> {
-    const extension = path.extname(originalName).toLowerCase();
+  async upload({ content, ...details }: VideoUpload): Promise<VideoWithPosts> {
+    const extension = path.extname(details.originalName).toLowerCase();
 
     if (!VIDEO_EXTENSIONS.includes(extension)) {
       throw new UnsupportedVideoError();
     }
 
-    return this.storage.save(content, extension, this.maxBytes);
+    const file = await this.storage.save(content, extension, this.maxBytes);
+
+    try {
+      return await this.videos.create({ ...details, ...file });
+    } catch (error) {
+      await this.storage.delete(file.storedName);
+
+      throw error;
+    }
   }
 }
