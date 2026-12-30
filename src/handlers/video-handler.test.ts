@@ -184,6 +184,7 @@ test("a failed database save removes the file", async () => {
     list: () => Promise.resolve([]),
     saveAsset: async () => {},
     savePostResult: async () => {},
+    claimPosts: async () => [],
     findById: () => Promise.resolve(null),
     update: () => Promise.resolve(),
     delete: () => Promise.resolve(),
@@ -425,4 +426,56 @@ test.each([
   expect(response.json().error).toBe(message);
   expect(publisher.uploads).toHaveLength(uploadsBefore);
   expect(publisher.drafts).toHaveLength(draftsBefore);
+});
+
+test("two requests at the same moment create one set of drafts", async () => {
+  const { id } = (await upload(videoForm(randomBytes(16)))).json();
+  const uploadsBefore = publisher.uploads.length;
+
+  publisher.drafts.length = 0;
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+
+  let arrived = 0;
+  let release = () => {};
+  const bothArrived = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  publisher.beforeListing = async () => {
+    arrived += 1;
+
+    if (arrived === 2) {
+      release();
+    }
+
+    await bothArrived;
+  };
+
+  const responses = await Promise.all([createDrafts(id), createDrafts(id)]);
+
+  publisher.beforeListing = async () => {};
+
+  expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+  expect(publisher.drafts).toHaveLength(3);
+  expect(publisher.uploads).toHaveLength(uploadsBefore + 1);
+});
+
+test("a failed send leaves no post stuck in sending", async () => {
+  const { id } = (await upload(videoForm(randomBytes(16)))).json();
+
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+  publisher.failing = "youtube";
+
+  const response = await createDrafts(id);
+
+  publisher.failing = null;
+
+  const saved = await videos.findById(id);
+
+  expect(response.statusCode).toBe(502);
+  expect(saved?.posts.map(({ status }) => status)).not.toContain("sending");
+  expect(saved?.posts.find(({ service }) => service === "youtube")).toMatchObject({
+    status: "failed",
+    error: "Buffer is down",
+  });
 });

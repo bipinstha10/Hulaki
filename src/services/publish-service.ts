@@ -3,7 +3,9 @@ import { MESSAGES } from "../constants/messages.js";
 import type { MediaStorage } from "../interfaces/media-storage.js";
 import type { Publisher } from "../interfaces/publisher.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
-import { PostNotAllowedError, VideoNotFoundError } from "../models/errors.js";
+import type { Channel } from "../models/channel.js";
+import { PostNotAllowedError, PublisherError, VideoNotFoundError } from "../models/errors.js";
+import type { Post } from "../models/post.js";
 import type { VideoWithPosts } from "../models/video.js";
 
 export class PublishService {
@@ -40,39 +42,63 @@ export class PublishService {
     }
 
     const channels = await this.publisher.listChannels();
-    const targets = posts.map((post) => {
-      const channel = channels.find(({ service }) => service === post.service);
 
-      if (!channel) {
-        throw new PostNotAllowedError(MESSAGES.channelNotConnected);
-      }
-
-      return { post, channelId: channel.id };
-    });
-    const assetId = await this.ensureAsset(video);
-
-    for (const { post, channelId } of targets) {
-      const bufferPostId = await this.publisher.createDraft({
-        channelId,
-        service: post.service,
-        assetId,
-        caption: post.caption,
-        title,
-        youtubeCategory: video.youtubeCategory,
-        youtubeType: video.youtubeType,
-        madeForKids: video.madeForKids,
-        aiGenerated: video.aiGenerated,
-      });
-
-      await this.videos.savePostResult(post.id, {
-        status: "sent",
-        mode: "draft",
-        bufferPostId,
-        error: null,
-      });
+    if (posts.some((post) => !channels.some(({ service }) => service === post.service))) {
+      throw new PostNotAllowedError(MESSAGES.channelNotConnected);
     }
 
+    const claimed = await this.videos.claimPosts(posts.map((post) => post.id), "draft");
+
+    if (claimed.length === 0) {
+      throw new PostNotAllowedError(MESSAGES.alreadySent);
+    }
+
+    await this.sendDrafts({ ...video, title }, claimed, channels);
+
     return this.find(id);
+  }
+
+  private async sendDrafts(video: VideoWithPosts & { title: string }, posts: Post[], channels: Channel[]) {
+    const waiting = [...posts];
+
+    try {
+      const assetId = await this.ensureAsset(video);
+
+      for (const post of posts) {
+        const bufferPostId = await this.publisher.createDraft({
+          channelId: channels.find(({ service }) => service === post.service)!.id,
+          service: post.service,
+          assetId,
+          caption: post.caption,
+          title: video.title,
+          youtubeCategory: video.youtubeCategory,
+          youtubeType: video.youtubeType,
+          madeForKids: video.madeForKids,
+          aiGenerated: video.aiGenerated,
+        });
+
+        await this.videos.savePostResult(post.id, {
+          status: "sent",
+          mode: "draft",
+          bufferPostId,
+          error: null,
+        });
+        waiting.shift();
+      }
+    } catch (error) {
+      const message = error instanceof PublisherError ? error.message : MESSAGES.serverError;
+
+      for (const post of waiting) {
+        await this.videos.savePostResult(post.id, {
+          status: "failed",
+          mode: "draft",
+          bufferPostId: null,
+          error: message,
+        });
+      }
+
+      throw error;
+    }
   }
 
   private async find(id: string): Promise<VideoWithPosts> {

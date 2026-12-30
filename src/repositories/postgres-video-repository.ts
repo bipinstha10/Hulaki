@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../db/client.js";
 import { posts, videos } from "../db/schema.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
-import { SERVICES, type PostResult } from "../models/post.js";
+import { SERVICES, type Post, type PostMode, type PostResult } from "../models/post.js";
 import type { NewVideo, VideoChanges, VideoWithPosts } from "../models/video.js";
 
 export class PostgresVideoRepository implements VideoRepository {
@@ -81,6 +81,14 @@ export class PostgresVideoRepository implements VideoRepository {
       .update(videos)
       .set({ bufferAssetId: assetId, assetUploadedAt: uploadedAt })
       .where(eq(videos.id, id));
+  }
+
+  async claimPosts(postIds: string[], mode: PostMode): Promise<Post[]> {
+    return this.database
+      .update(posts)
+      .set({ status: "sending", mode, error: null })
+      .where(and(inArray(posts.id, postIds), inArray(posts.status, ["pending", "failed"])))
+      .returning();
   }
 
   async savePostResult(postId: string, result: PostResult): Promise<void> {

@@ -22,6 +22,6 @@ export const MESSAGES = {
   channelNotConnected: "Connect YouTube, TikTok and Instagram in Buffer first.",
   missingTitle: "Add a title first.",
   missingCaption: "Add a caption for every channel first.",
-  alreadySent: "This was already sent to Buffer.",
+  alreadySent: "This was already sent to Buffer, or is being sent right now.",
   notFound: "Not found.",
 } as const;
