@@ -1,9 +1,27 @@
+import cookie from "@fastify/cookie";
 import Fastify from "fastify";
+import { MESSAGES } from "./constants/messages.js";
+import { addAuthRoutes } from "./handlers/auth-handler.js";
+import { addSignInGuard } from "./plugins/sign-in-guard.js";
+import type { AuthService } from "./services/auth-service.js";
 
-export function buildApp() {
+export interface AppOptions {
+  authService: AuthService;
+  username: string;
+  secureCookie: boolean;
+}
+
+export async function buildApp(options: AppOptions) {
   const app = Fastify({ logger: true });
 
-  app.get("/health", async () => ({ status: "ok" }));
+  await app.register(cookie);
+  addSignInGuard(app, options.authService);
+
+  app.setNotFoundHandler(async (_request, reply) =>
+    reply.code(404).send({ error: MESSAGES.notFound }),
+  );
+  app.get("/health", { config: { isPublic: true } }, async () => ({ status: "ok" }));
+  addAuthRoutes(app, options);
 
   return app;
 }

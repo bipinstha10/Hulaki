@@ -3,6 +3,7 @@ import { MIN_PASSWORD_LENGTH } from "./constants/auth.js";
 import { DEFAULT_PORT } from "./constants/http.js";
 
 const schema = z.object({
+  NODE_ENV: z.string().optional(),
   APP_USERNAME: z.string().min(1),
   APP_PASSWORD: z.string().min(MIN_PASSWORD_LENGTH),
   PORT: z.coerce.number().int().min(1).max(65535).default(DEFAULT_PORT),
@@ -25,5 +26,6 @@ export function loadConfig() {
     password: result.data.APP_PASSWORD,
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
+    isProduction: result.data.NODE_ENV === "production",
   };
 }

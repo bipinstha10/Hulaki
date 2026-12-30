@@ -3,11 +3,18 @@ import { loadConfig } from "./config.js";
 import { HOST } from "./constants/http.js";
 import { createDatabase, createPool } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
+import { PostgresSessionRepository } from "./repositories/postgres-session-repository.js";
+import { AuthService } from "./services/auth-service.js";
 
 const config = loadConfig();
-const app = buildApp();
 const pool = createPool(config.databaseUrl);
 const database = createDatabase(pool);
+const owner = { username: config.username, password: config.password };
+const app = await buildApp({
+  authService: new AuthService(owner, new PostgresSessionRepository(database)),
+  username: config.username,
+  secureCookie: config.isProduction,
+});
 
 pool.on("error", (error) => app.log.error(error));
 
