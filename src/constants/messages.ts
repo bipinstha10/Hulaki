@@ -17,7 +17,6 @@ export const MESSAGES = {
   bufferUploadNotAllowed: "The Buffer key cannot upload. It needs the assets:write permission.",
   bufferVideoRejected: "Buffer could not read this video.",
   bufferTooManyUploads: "Too many uploads to Buffer. Wait a few minutes and try again.",
-  bufferVideoTooLarge: "Videos over 100 MB cannot be sent to Buffer yet.",
   bufferRefusedPost: "Buffer refused the post:",
   bufferResultUnknown: "Buffer did not confirm the draft. Check your drafts in Buffer before trying again.",
   channelNotConnected: "Connect YouTube, TikTok and Instagram in Buffer first.",

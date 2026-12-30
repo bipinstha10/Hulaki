@@ -1,10 +1,10 @@
 import { z } from "zod";
 import {
   BUFFER_API_URL,
+  BUFFER_PART_BYTES,
   BUFFER_TIMEOUT_MS,
   BUFFER_UPLOAD_TIMEOUT_MS,
   BUFFER_UPLOAD_URL,
-  MAX_BUFFER_REQUEST_BYTES,
 } from "../constants/buffer.js";
 import { MESSAGES } from "../constants/messages.js";
 import type { Publisher } from "../interfaces/publisher.js";
@@ -98,6 +98,7 @@ interface BufferSettings {
   organizationId: string;
   apiUrl?: string;
   uploadUrl?: string;
+  partBytes?: number;
 }
 
 export class BufferPublisher implements Publisher {
@@ -115,30 +116,78 @@ export class BufferPublisher implements Publisher {
   }
 
   async uploadVideo(content: Blob, filename: string): Promise<string> {
-    if (content.size > MAX_BUFFER_REQUEST_BYTES) {
-      throw new PublisherError(MESSAGES.bufferVideoTooLarge);
+    const partBytes = this.settings.partBytes ?? BUFFER_PART_BYTES;
+    const uploadUrl = this.settings.uploadUrl ?? BUFFER_UPLOAD_URL;
+    const details = {
+      "upload-length": String(content.size),
+      "upload-metadata": `filename ${toBase64(filename)},organizationId ${toBase64(this.settings.organizationId)}`,
+    };
+
+    if (content.size <= partBytes) {
+      const response = await this.sendUpload(uploadUrl, "POST", details, content);
+
+      return assetSchema.parse(await response.json()).id;
     }
 
+    const created = await this.sendUpload(uploadUrl, "POST", details);
+    const partUrl = new URL(created.headers.get("location") ?? "", uploadUrl);
+
+    if (partUrl.origin !== new URL(uploadUrl).origin) {
+      throw new PublisherError(MESSAGES.bufferFailed, { cause: "unexpected upload address" });
+    }
+
+    return this.sendParts(content, partUrl.href, partBytes);
+  }
+
+  private async sendParts(content: Blob, url: string, partBytes: number): Promise<string> {
+    let offset = 0;
+
+    while (true) {
+      const part = content.slice(offset, offset + partBytes);
+      const response = await this.sendUpload(
+        url,
+        "PATCH",
+        { "upload-offset": String(offset) },
+        part,
+      );
+
+      offset += part.size;
+
+      if (offset >= content.size) {
+        return assetSchema.parse(await response.json()).id;
+      }
+
+      if (response.headers.get("upload-offset") !== String(offset)) {
+        throw new PublisherError(MESSAGES.bufferFailed, { cause: "a part did not fully arrive" });
+      }
+    }
+  }
+
+  private async sendUpload(
+    url: string,
+    method: "POST" | "PATCH",
+    headers: Record<string, string>,
+    body?: Blob,
+  ) {
     const response = await this.send(
-      this.settings.uploadUrl ?? BUFFER_UPLOAD_URL,
+      url,
       {
+        ...headers,
         "tus-resumable": "1.0.0",
-        "content-type": "application/offset+octet-stream",
-        "upload-length": String(content.size),
-        "upload-metadata": `filename ${toBase64(filename)},organizationId ${toBase64(this.settings.organizationId)}`,
+        ...(body && { "content-type": "application/offset+octet-stream" }),
       },
-      content,
+      body,
       BUFFER_UPLOAD_TIMEOUT_MS,
+      method,
     );
-    const body = await response.text();
 
     if (!response.ok) {
       throw new PublisherError(UPLOAD_ERRORS[response.status] ?? MESSAGES.bufferFailed, {
-        cause: { status: response.status, body },
+        cause: { status: response.status, body: await response.text() },
       });
     }
 
-    return assetSchema.parse(JSON.parse(body)).id;
+    return response;
   }
 
   async createDraft(draft: Draft): Promise<string> {
@@ -197,12 +246,13 @@ export class BufferPublisher implements Publisher {
   private async send(
     url: string,
     headers: Record<string, string>,
-    body: string | Blob,
+    body: string | Blob | undefined,
     timeoutMs: number,
+    method = "POST",
   ) {
     try {
       return await fetch(url, {
-        method: "POST",
+        method,
         headers: { ...headers, authorization: `Bearer ${this.settings.apiKey}` },
         body,
         signal: AbortSignal.timeout(timeoutMs),

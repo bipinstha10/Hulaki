@@ -101,12 +101,100 @@ test.each([
   await expect(publisher.uploadVideo(new Blob(["x"]), "story.mp4")).rejects.toThrow(message);
 });
 
-test("a video over 100 MB is refused before sending", async () => {
-  const large = { size: 100_000_001 } as Blob;
+async function startTusServer({ dropFrom = Infinity, location = "/uploads/u1" } = {}) {
+  const requests: { method?: string; url?: string; offset?: string; size: number }[] = [];
+  let stored = Buffer.alloc(0);
+  let total = 0;
 
-  await expect(publisher.uploadVideo(large, "story.mp4")).rejects.toThrow(
-    MESSAGES.bufferVideoTooLarge,
-  );
+  const tus = createServer(async (request, response) => {
+    const pieces: Buffer[] = [];
+
+    for await (const piece of request) {
+      pieces.push(piece);
+    }
+
+    const body = Buffer.concat(pieces);
+    const offset = request.headers["upload-offset"] as string | undefined;
+
+    requests.push({ method: request.method, url: request.url, offset, size: body.length });
+
+    if (request.method === "POST") {
+      total = Number(request.headers["upload-length"]);
+      response.writeHead(201, { location }).end();
+
+      return;
+    }
+
+    if (Number(offset) !== stored.length) {
+      response.writeHead(409).end();
+
+      return;
+    }
+
+    stored = Buffer.concat([stored, body]).subarray(0, dropFrom);
+
+    if (stored.length === total) {
+      response.writeHead(200).end(JSON.stringify({ id: "a1", status: "ready" }));
+    } else {
+      response.writeHead(204, { "upload-offset": String(stored.length) }).end();
+    }
+  });
+
+  await new Promise<void>((resolve) => tus.listen(0, "127.0.0.1", resolve));
+
+  const { port } = tus.address() as AddressInfo;
+  const inParts = new BufferPublisher({
+    apiKey: "test-key",
+    organizationId: "org-1",
+    uploadUrl: `http://127.0.0.1:${port}/uploads`,
+    partBytes: 1000,
+  });
+
+  return { inParts, requests, getStored: () => stored, close: () => tus.close() };
+}
+
+test.each([
+  ["with a smaller last part", 2500, [1000, 1000, 500]],
+  ["that divides evenly", 2000, [1000, 1000]],
+])("a large video %s arrives complete and in order", async (_case, size, parts) => {
+  const tus = await startTusServer();
+  const content = randomBytes(size);
+
+  expect(await tus.inParts.uploadVideo(new Blob([content]), "story.mp4")).toBe("a1");
+  expect(tus.getStored().equals(content)).toBe(true);
+  expect(tus.requests).toEqual([
+    { method: "POST", url: "/uploads", offset: undefined, size: 0 },
+    ...parts.map((partSize, index) => ({
+      method: "PATCH",
+      url: "/uploads/u1",
+      offset: String(index * 1000),
+      size: partSize,
+    })),
+  ]);
+
+  tus.close();
+});
+
+test("an upload stops when a part does not fully arrive", async () => {
+  const tus = await startTusServer({ dropFrom: 1500 });
+
+  await expect(
+    tus.inParts.uploadVideo(new Blob([randomBytes(2500)]), "story.mp4"),
+  ).rejects.toThrow(MESSAGES.bufferFailed);
+  expect(tus.requests).toHaveLength(3);
+
+  tus.close();
+});
+
+test("the key is never sent to another address", async () => {
+  const tus = await startTusServer({ location: "http://evil.example/uploads/u1" });
+
+  await expect(
+    tus.inParts.uploadVideo(new Blob([randomBytes(2500)]), "story.mp4"),
+  ).rejects.toThrow(MESSAGES.bufferFailed);
+  expect(tus.requests).toHaveLength(1);
+
+  tus.close();
 });
 
 const draft: Draft = {
