@@ -11,5 +11,8 @@ export const MESSAGES = {
   serverError: "Something went wrong.",
   videoNotFound: "This video does not exist.",
   invalidChanges: "Some of the changes are not valid.",
+  bufferKeyRejected: "Buffer rejected the API key. Check BUFFER_API_KEY in .env.",
+  bufferUnreachable: "Buffer could not be reached. Try again in a moment.",
+  bufferFailed: "Buffer could not complete the request.",
   notFound: "Not found.",
 } as const;

@@ -9,6 +9,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(DEFAULT_PORT),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   MEDIA_DIR: z.string().min(1),
+  BUFFER_API_KEY: z.string().min(1),
+  BUFFER_ORG_ID: z.string().min(1),
 });
 
 export function loadConfig() {
@@ -28,6 +30,8 @@ export function loadConfig() {
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
     mediaDir: result.data.MEDIA_DIR,
+    bufferApiKey: result.data.BUFFER_API_KEY,
+    bufferOrgId: result.data.BUFFER_ORG_ID,
     isProduction: result.data.NODE_ENV === "production",
   };
 }

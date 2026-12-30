@@ -4,10 +4,12 @@ import { loadConfig } from "./config.js";
 import { HOST } from "./constants/http.js";
 import { createDatabase, createPool } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
+import { BufferPublisher } from "./repositories/buffer-publisher.js";
 import { DiskMediaStorage } from "./repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "./repositories/postgres-session-repository.js";
 import { PostgresVideoRepository } from "./repositories/postgres-video-repository.js";
 import { AuthService } from "./services/auth-service.js";
+import { PublishService } from "./services/publish-service.js";
 import { VideoService } from "./services/video-service.js";
 
 const config = loadConfig();
@@ -19,6 +21,9 @@ const app = await buildApp({
   videoService: new VideoService(
     new DiskMediaStorage(config.mediaDir),
     new PostgresVideoRepository(database),
+  ),
+  publishService: new PublishService(
+    new BufferPublisher({ apiKey: config.bufferApiKey, organizationId: config.bufferOrgId }),
   ),
   mediaDir: path.resolve(config.mediaDir),
   username: config.username,

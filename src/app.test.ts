@@ -7,6 +7,7 @@ import { DiskMediaStorage } from "./repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "./repositories/postgres-session-repository.js";
 import { PostgresVideoRepository } from "./repositories/postgres-video-repository.js";
 import { AuthService } from "./services/auth-service.js";
+import { PublishService } from "./services/publish-service.js";
 import { VideoService } from "./services/video-service.js";
 import { connectToTestDatabase } from "./testing/database.js";
 
@@ -19,10 +20,11 @@ const videoService = new VideoService(
   new DiskMediaStorage(tmpdir()),
   new PostgresVideoRepository(database),
 );
+const publishService = new PublishService({ listChannels: async () => [] });
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildApp({ authService, videoService, mediaDir: tmpdir(), username: owner.username, secureCookie: false });
+  app = await buildApp({ authService, videoService, publishService, mediaDir: tmpdir(), username: owner.username, secureCookie: false });
 });
 
 afterAll(async () => {
@@ -45,7 +47,7 @@ test("GET /health answers without sign-in", async () => {
   expect(response.json()).toEqual({ status: "ok" });
 });
 
-test.each(["/api/session", "/", "/unknown"])("%s is blocked without sign-in", async (url) => {
+test.each(["/api/session", "/api/channels", "/", "/unknown"])("%s is blocked without sign-in", async (url) => {
   const response = await app.inject({ url });
 
   expect(response.statusCode).toBe(401);
@@ -86,7 +88,7 @@ test("signing in opens protected routes until signing out", async () => {
 });
 
 test("the cookie is marked secure in production", async () => {
-  const productionApp = await buildApp({ authService, videoService, mediaDir: tmpdir(), username: owner.username, secureCookie: true });
+  const productionApp = await buildApp({ authService, videoService, publishService, mediaDir: tmpdir(), username: owner.username, secureCookie: true });
   const response = await productionApp.inject({
     method: "POST",
     url: "/api/login",

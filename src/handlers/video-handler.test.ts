@@ -16,6 +16,7 @@ import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
 import { PostgresVideoRepository } from "../repositories/postgres-video-repository.js";
 import { AuthService } from "../services/auth-service.js";
+import { PublishService } from "../services/publish-service.js";
 import { VideoService } from "../services/video-service.js";
 import { connectToTestDatabase } from "../testing/database.js";
 
@@ -37,6 +38,7 @@ beforeAll(async () => {
   app = await buildApp({
     authService,
     videoService: new VideoService(new DiskMediaStorage(mediaDir), videos, MAX_TEST_BYTES),
+    publishService: new PublishService({ listChannels: async () => [] }),
     mediaDir,
     username: owner.username,
     secureCookie: false,
