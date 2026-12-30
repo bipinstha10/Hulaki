@@ -1,14 +1,17 @@
 import { useState } from "react";
+import type { Service } from "../../src/models/post";
 import type { Video } from "./api";
 import { SERVICE_NAMES, STATUS_NAMES } from "./labels";
 import { VideoEditor } from "./VideoEditor";
 
 interface VideoListProps {
   videos: Video[];
+  sendingIds: string[];
   onSaved: (video: Video) => void;
+  onSend: (id: string, services: Service[]) => Promise<void>;
 }
 
-export function VideoList({ videos, onSaved }: VideoListProps) {
+export function VideoList({ videos, sendingIds, onSaved, onSend }: VideoListProps) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
@@ -38,7 +41,17 @@ export function VideoList({ videos, onSaved }: VideoListProps) {
             >
               {openId === video.id ? "Close" : "Open"}
             </button>
-            {openId === video.id && <VideoEditor video={video} onSaved={onSaved} />}
+            {openId === video.id && (
+              <VideoEditor
+                video={video}
+                isSending={
+                  sendingIds.includes(video.id) ||
+                  video.posts.some(({ status }) => status === "sending")
+                }
+                onSaved={onSaved}
+                onSend={(services) => onSend(video.id, services)}
+              />
+            )}
           </li>
         ))}
       </ul>

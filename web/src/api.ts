@@ -1,4 +1,5 @@
 import type { Channel } from "../../src/models/channel";
+import type { Service } from "../../src/models/post";
 import type { VideoChanges, VideoWithPosts } from "../../src/models/video";
 
 export type Video = Omit<VideoWithPosts, "createdAt" | "assetUploadedAt"> & {
@@ -22,12 +23,14 @@ async function request<T>(method: string, url: string, body?: object): Promise<T
     method,
     headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : null,
+  }).catch(() => {
+    throw new ApiError(0, "Hulaki is not answering. Check that it is running.");
   });
 
   if (!response.ok) {
     const reply = await response.json().catch(() => ({}));
 
-    throw new ApiError(response.status, reply.error ?? "Hulaki is not answering. Try again.");
+    throw new ApiError(response.status, reply.error ?? "Hulaki is not answering. Check that it is running.");
   }
 
   return response.status === 204 ? (undefined as T) : response.json();
@@ -42,4 +45,6 @@ export const api = {
   videos: () => request<Video[]>("GET", "/api/videos"),
   updateVideo: (id: string, changes: VideoEdits) =>
     request<Video>("PATCH", `/api/videos/${id}`, changes),
+  createDrafts: (id: string, services: Service[]) =>
+    request<Video>("POST", `/api/videos/${id}/drafts`, { services }),
 };

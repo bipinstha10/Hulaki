@@ -4,6 +4,7 @@ import { YOUTUBE_CATEGORIES } from "../../src/constants/youtube";
 import type { Service } from "../../src/models/post";
 import { LANGUAGES, YOUTUBE_TYPES, type Language, type YoutubeType } from "../../src/models/video";
 import { api, type Video, type VideoEdits } from "./api";
+import { SendPanel } from "./SendPanel";
 import { CATEGORY_NAMES, LANGUAGE_NAMES, SERVICE_NAMES, YOUTUBE_TYPE_NAMES } from "./labels";
 
 function readFields(video: Video) {
@@ -35,10 +36,12 @@ function pickChanges<T extends object>(before: T, after: T): Partial<T> {
 
 interface VideoEditorProps {
   video: Video;
+  isSending: boolean;
   onSaved: (video: Video) => void;
+  onSend: (services: Service[]) => Promise<void>;
 }
 
-export function VideoEditor({ video, onSaved }: VideoEditorProps) {
+export function VideoEditor({ video, isSending, onSaved, onSend }: VideoEditorProps) {
   const [fields, setFields] = useState(() => readFields(video));
   const [captions, setCaptions] = useState(() => readCaptions(video));
   const [isSaving, setIsSaving] = useState(false);
@@ -46,7 +49,6 @@ export function VideoEditor({ video, onSaved }: VideoEditorProps) {
 
   const changedCaptions = pickChanges(readCaptions(video), captions);
   const changes: VideoEdits = pickChanges(readFields(video), fields);
-  const isSending = video.posts.some(({ status }) => status === "sending");
   const sent = video.posts.filter(({ status }) => status === "sent").map(({ service }) => service);
   const isYoutubeSent = sent.includes("youtube");
 
@@ -191,6 +193,12 @@ export function VideoEditor({ video, onSaved }: VideoEditorProps) {
           {isSaving ? "Saving…" : isChanged ? "Save changes" : "Saved"}
         </button>
       </fieldset>
+      <SendPanel
+        video={video}
+        isSending={isSending}
+        hasUnsavedChanges={isChanged || isSaving}
+        onSend={onSend}
+      />
     </form>
   );
 }

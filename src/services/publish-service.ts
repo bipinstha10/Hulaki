@@ -5,7 +5,7 @@ import type { Publisher } from "../interfaces/publisher.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
 import type { Channel } from "../models/channel.js";
 import { PostNotAllowedError, PublisherError, VideoNotFoundError } from "../models/errors.js";
-import type { Post } from "../models/post.js";
+import type { Post, Service } from "../models/post.js";
 import type { VideoWithPosts } from "../models/video.js";
 
 type LogError = (error: unknown) => void;
@@ -30,10 +30,13 @@ export class PublishService {
     return this.ensureAsset(await this.find(id));
   }
 
-  async createDrafts(id: string, logError: LogError): Promise<VideoWithPosts> {
+  async createDrafts(id: string, services: Service[], logError: LogError): Promise<VideoWithPosts> {
     const video = await this.find(id);
     const { title } = video;
-    const posts = video.posts.filter(({ status }) => status === "pending" || status === "failed");
+    const posts = video.posts.filter(
+      ({ service, status }) =>
+        services.includes(service) && (status === "pending" || status === "failed"),
+    );
 
     if (posts.length === 0) {
       throw new PostNotAllowedError(MESSAGES.alreadySent);

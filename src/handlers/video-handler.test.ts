@@ -16,6 +16,7 @@ import type { VideoWithPosts } from "../models/video.js";
 import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
 import { PostgresVideoRepository } from "../repositories/postgres-video-repository.js";
+import { SERVICES } from "../models/post.js";
 import { AuthService } from "../services/auth-service.js";
 import { PublishService } from "../services/publish-service.js";
 import { VideoService } from "../services/video-service.js";
@@ -349,10 +350,11 @@ test("an unknown video cannot be uploaded to Buffer", async () => {
 
 const captions = { youtube: "युट्युब", tiktok: "टिकटक", instagram: "इन्स्टाग्राम" };
 
-function createDrafts(id: string) {
+function createDrafts(id: string, services: string[] = [...SERVICES]) {
   return app.inject({
     method: "POST",
     url: `/api/videos/${id}/drafts`,
+    payload: { services },
     headers: sameSite,
     cookies: { [SESSION_COOKIE]: token },
   });
@@ -604,4 +606,32 @@ test("text that was sent is locked, and the rest can still change", async () => 
   expect((await change("PATCH", id, { title: "अर्को" })).statusCode).toBe(409);
   expect((await change("PATCH", id, { captions: { ...captions, tiktok: "नयाँ" } })).statusCode).toBe(200);
   expect((await change("DELETE", id)).statusCode).toBe(204);
+});
+
+test("only the chosen channels are sent, and the others can follow later", async () => {
+  const { id } = await uploadReady();
+
+  await videos.update(id, { details: {}, captions: { instagram: "" } });
+  publisher.drafts.length = 0;
+
+  const first = await createDrafts(id, ["youtube", "tiktok"]);
+
+  expect(first.statusCode).toBe(200);
+  expect(publisher.drafts.map(({ service }) => service).sort()).toEqual(["tiktok", "youtube"]);
+  expect(
+    first.json().posts.find(({ service }: { service: string }) => service === "instagram").status,
+  ).toBe("pending");
+
+  await videos.update(id, { details: {}, captions: { instagram: "Instagram" } });
+
+  expect((await createDrafts(id, ["instagram"])).statusCode).toBe(200);
+  expect(publisher.drafts).toHaveLength(3);
+});
+
+test.each([[[]], [["facebook"]]])("the channels %j are refused", async (services) => {
+  const { id } = await uploadReady();
+  const response = await createDrafts(id, services);
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ error: MESSAGES.missingChannels });
 });

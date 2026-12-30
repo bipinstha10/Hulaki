@@ -128,6 +128,20 @@ li {
   border-bottom: 1px solid var(--line);
 }
 
+.editor ul {
+  margin: 0 0 1rem;
+}
+
+.status {
+  margin-left: auto;
+  align-self: center;
+}
+
+li [role="alert"] {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 [role="alert"] {
   color: var(--error);
 }
