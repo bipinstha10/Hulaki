@@ -7,6 +7,7 @@ import { AuthService } from "./services/auth-service.js";
 import { connectToTestDatabase } from "./testing/database.js";
 
 const owner = { username: "owner", password: "a-long-test-password" };
+const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
 const authService = new AuthService(owner, new PostgresSessionRepository(database));
@@ -21,8 +22,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-function login(payload: object) {
-  return app.inject({ method: "POST", url: "/api/login", payload });
+function login(payload: object, headers: Record<string, string> = sameSite) {
+  return app.inject({ method: "POST", url: "/api/login", payload, headers });
 }
 
 function getSession(token: string) {
@@ -68,6 +69,7 @@ test("signing in opens protected routes until signing out", async () => {
   const logout = await app.inject({
     method: "POST",
     url: "/api/logout",
+    headers: sameSite,
     cookies: { [SESSION_COOKIE]: cookie.value },
   });
 
@@ -77,9 +79,30 @@ test("signing in opens protected routes until signing out", async () => {
 
 test("the cookie is marked secure in production", async () => {
   const productionApp = await buildApp({ authService, username: owner.username, secureCookie: true });
-  const response = await productionApp.inject({ method: "POST", url: "/api/login", payload: owner });
+  const response = await productionApp.inject({
+    method: "POST",
+    url: "/api/login",
+    payload: owner,
+    headers: sameSite,
+  });
 
   expect(response.cookies[0]).toMatchObject({ secure: true });
 
   await productionApp.close();
+});
+
+test.each<[string, Record<string, string>]>([
+  ["another site", { "sec-fetch-site": "cross-site" }],
+  ["a sibling subdomain", { "sec-fetch-site": "same-site" }],
+  ["another origin", { origin: "https://evil.example", host: "hulaki.example" }],
+  ["a hidden origin", { origin: "null", host: "hulaki.example" }],
+  ["an unknown source", {}],
+])("a write from %s is blocked", async (_source, headers) => {
+  expect((await login(owner, headers)).statusCode).toBe(403);
+});
+
+test("a write from the app's own address is allowed", async () => {
+  const headers = { origin: "http://192.168.1.5:3000", host: "192.168.1.5:3000" };
+
+  expect((await login(owner, headers)).statusCode).toBe(200);
 });
