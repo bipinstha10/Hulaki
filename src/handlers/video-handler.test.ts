@@ -460,22 +460,48 @@ test("two requests at the same moment create one set of drafts", async () => {
   expect(publisher.uploads).toHaveLength(uploadsBefore + 1);
 });
 
-test("a failed send leaves no post stuck in sending", async () => {
+test.each(["youtube", "tiktok", "instagram"] as const)(
+  "a failure on %s does not stop the other channels",
+  async (failing) => {
+    const { id } = (await upload(videoForm(randomBytes(16)))).json();
+
+    await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+    publisher.failing = failing;
+
+    const response = await createDrafts(id);
+
+    publisher.failing = null;
+
+    expect(response.statusCode).toBe(200);
+
+    for (const post of response.json().posts) {
+      expect(post).toMatchObject(
+        post.service === failing
+          ? { status: "failed", error: "Buffer is down", bufferPostId: null }
+          : { status: "sent", error: null, bufferPostId: expect.any(String) },
+      );
+    }
+  },
+);
+
+test("a failed upload marks every post failed and creates no drafts", async () => {
   const { id } = (await upload(videoForm(randomBytes(16)))).json();
+  const draftsBefore = publisher.drafts.length;
 
   await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
-  publisher.failing = "youtube";
+  publisher.isUploadFailing = true;
 
   const response = await createDrafts(id);
 
-  publisher.failing = null;
+  publisher.isUploadFailing = false;
 
   const saved = await videos.findById(id);
 
   expect(response.statusCode).toBe(502);
-  expect(saved?.posts.map(({ status }) => status)).not.toContain("sending");
-  expect(saved?.posts.find(({ service }) => service === "youtube")).toMatchObject({
-    status: "failed",
-    error: "Buffer is down",
-  });
+  expect(publisher.drafts).toHaveLength(draftsBefore);
+  expect(saved?.posts).toHaveLength(3);
+
+  for (const post of saved?.posts ?? []) {
+    expect(post).toMatchObject({ status: "failed", error: "Upload refused" });
+  }
 });

@@ -8,6 +8,7 @@ export class FakePublisher implements Publisher {
   readonly uploads: { bytes: Buffer; filename: string }[] = [];
   readonly drafts: Draft[] = [];
   failing: Service | null = null;
+  isUploadFailing = false;
   beforeListing = async () => {};
 
   async listChannels(): Promise<Channel[]> {
@@ -22,6 +23,10 @@ export class FakePublisher implements Publisher {
   }
 
   async uploadVideo(content: Blob, filename: string) {
+    if (this.isUploadFailing) {
+      throw new PublisherError("Upload refused");
+    }
+
     this.uploads.push({ bytes: Buffer.from(await content.arrayBuffer()), filename });
 
     return `asset-${this.uploads.length}`;
