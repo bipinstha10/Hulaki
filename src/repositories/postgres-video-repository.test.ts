@@ -1,18 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { createDatabase, createPool } from "../db/client.js";
-import { runMigrations } from "../db/migrate.js";
+import { afterAll, expect, test } from "vitest";
+import { connectToTestDatabase } from "../testing/database.js";
 import { PostgresVideoRepository } from "./postgres-video-repository.js";
 
-const TEST_DATABASE_URL = "postgres://hulaki:hulaki-test@127.0.0.1:5433/hulaki";
-
-const pool = createPool(TEST_DATABASE_URL);
-const database = createDatabase(pool);
+const { pool, database } = connectToTestDatabase();
 const repository = new PostgresVideoRepository(database);
-
-beforeAll(async () => {
-  await runMigrations(database);
-});
 
 afterAll(async () => {
   await pool.end();

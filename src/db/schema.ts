@@ -57,3 +57,9 @@ export const posts = pgTable(
     unique("posts_video_id_service_unique").on(table.videoId, table.service),
   ],
 );
+
+export const sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
