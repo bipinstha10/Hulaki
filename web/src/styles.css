@@ -39,20 +39,40 @@ body {
   font: var(--text-m) / 1.5 Poppins, sans-serif;
 }
 
-header,
+/* Keeps the footer at the bottom when a page is short. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 main {
+  flex: 1;
+}
+
+header,
+main,
+footer {
+  width: 100%;
   max-width: 1360px;
   margin: 0 auto;
   padding: 24px;
 }
 
 header,
+footer,
 .section-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 16px 32px;
+}
+
+footer {
+  padding-block: 40px;
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 
 h1,
@@ -536,7 +556,8 @@ details > label + label {
 }
 
 /* Editor */
-.editor {
+/* Leaves room for the fixed buttons on phones. */
+body:has(.editor) footer {
   padding-bottom: 176px;
 }
 
@@ -652,7 +673,6 @@ video {
 @media (min-width: 900px) {
   .login {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    min-height: calc(100vh - 96px);
   }
 
   .dashboard {
@@ -672,8 +692,8 @@ video {
     align-content: start;
   }
 
-  .editor {
-    padding-bottom: 48px;
+  body:has(.editor) footer {
+    padding-bottom: 40px;
   }
 
   .editor-bar {

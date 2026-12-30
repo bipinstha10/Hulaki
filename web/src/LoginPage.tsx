@@ -1,6 +1,7 @@
 import { CatVideo } from "./art/CatVideo";
 import { Hills } from "./art/Hills";
 import { PostmanLogo } from "./art/PostmanLogo";
+import { Footer } from "./Footer";
 import { LoginForm } from "./LoginForm";
 import { Logo } from "./Logo";
 
@@ -31,6 +32,7 @@ export function LoginPage({ error, onSignedIn }: LoginPageProps) {
           <PostmanLogo variant="outlined" className="postman" />
         </div>
       </main>
+      <Footer />
     </>
   );
 }

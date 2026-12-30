@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import { Dashboard } from "./Dashboard";
+import { Footer } from "./Footer";
 import { LoginPage } from "./LoginPage";
 import { Logo } from "./Logo";
 import { DASHBOARD_PATH, LOGIN_PATH } from "./navigation";
@@ -66,6 +67,7 @@ export function App() {
         {error && <p role="alert">{error}</p>}
         <Dashboard />
       </main>
+      <Footer />
     </>
   );
 }

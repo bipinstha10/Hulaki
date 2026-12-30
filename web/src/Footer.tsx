@@ -1,4 +1,4 @@
-export function LandingFooter() {
+export function Footer() {
   return (
     <footer className="site-footer">
       <span>

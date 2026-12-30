@@ -1,11 +1,11 @@
 import { useEffect } from "react";
+import { Footer } from "../Footer";
 import { Captions } from "./Captions";
 import { PAGE_TITLE } from "./constants";
 import { Control } from "./Control";
 import { Hero } from "./Hero";
 import { HowItWorks } from "./HowItWorks";
 import "./landing.css";
-import { LandingFooter } from "./LandingFooter";
 import { LandingHeader } from "./LandingHeader";
 import { Start } from "./Start";
 import { Statement } from "./Statement";
@@ -28,7 +28,7 @@ export function LandingPage() {
         <Control />
         <Start />
       </main>
-      <LandingFooter />
+      <Footer />
     </div>
   );
 }
