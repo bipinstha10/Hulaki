@@ -1,10 +1,12 @@
 import { buildApp } from "./app.js";
-import { HOST, PORT } from "./constants/http.js";
+import { loadConfig } from "./config.js";
+import { HOST } from "./constants/http.js";
 
+const config = loadConfig();
 const app = buildApp();
 
 try {
-  await app.listen({ host: HOST, port: PORT });
+  await app.listen({ host: HOST, port: config.port });
 } catch (error) {
   app.log.error(error);
   process.exit(1);
