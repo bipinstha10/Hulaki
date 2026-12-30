@@ -3,11 +3,13 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app.js";
 import { SESSION_COOKIE } from "../constants/auth.js";
 import { MESSAGES } from "../constants/messages.js";
+import { posts } from "../db/schema.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
 import type { VideoWithPosts } from "../models/video.js";
 import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
@@ -173,6 +175,8 @@ test("a failed database save removes the file", async () => {
     create: () => Promise.reject(new Error("database is down")),
     list: () => Promise.resolve([]),
     findById: () => Promise.resolve(null),
+    update: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
   };
   const service = new VideoService(new DiskMediaStorage(mediaDir), brokenVideos);
   const saving = service.upload({
@@ -230,4 +234,70 @@ test("the list and the preview need sign-in", async () => {
 
   expect((await app.inject({ url: "/api/videos" })).statusCode).toBe(401);
   expect((await app.inject({ url: `/api/videos/${id}/file` })).statusCode).toBe(401);
+});
+
+function change(method: "PATCH" | "DELETE", id: string, payload?: object) {
+  return app.inject({
+    method,
+    url: `/api/videos/${id}`,
+    payload,
+    headers: sameSite,
+    cookies: { [SESSION_COOKIE]: token },
+  });
+}
+
+test("an edit changes only what was sent", async () => {
+  const { id } = (await upload(videoForm(new Uint8Array(10)))).json();
+
+  await change("PATCH", id, { title: "नयाँ कथा", captions: { tiktok: "TikTok caption" } });
+
+  const response = await change("PATCH", id, { youtubeType: "regular", madeForKids: true });
+  const saved = (await get(`/api/videos/${id}`)).json() as VideoWithPosts;
+  const captions = Object.fromEntries(saved.posts.map((post) => [post.service, post.caption]));
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual(saved);
+  expect(saved).toMatchObject({
+    ...details,
+    title: "नयाँ कथा",
+    youtubeType: "regular",
+    madeForKids: true,
+  });
+  expect(captions).toEqual({ youtube: "", tiktok: "TikTok caption", instagram: "" });
+});
+
+test.each<[string, object]>([
+  ["title", { title: "a".repeat(101) }],
+  ["title", { title: "a < b" }],
+  ["story", { story: " " }],
+  ["youtubeCategory", { youtubeCategory: "3" }],
+  ["captions.youtube", { captions: { youtube: "a".repeat(5001) } }],
+  ["captions.youtube", { captions: { youtube: "<b>" } }],
+  ["captions.tiktok", { captions: { tiktok: "a".repeat(2201) } }],
+  ["captions.instagram", { captions: { instagram: "a".repeat(2201) } }],
+  ["", { storedName: "other.mp4" }],
+])("a wrong value for '%s' is rejected and changes nothing", async (field, payload) => {
+  const { id } = (await upload(videoForm(new Uint8Array(10)))).json();
+  const before = (await get(`/api/videos/${id}`)).json();
+  const response = await change("PATCH", id, payload);
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ error: MESSAGES.invalidChanges, fields: [field] });
+  expect((await get(`/api/videos/${id}`)).json()).toEqual(before);
+});
+
+test("deleting a video removes its row, its posts and its file", async () => {
+  const { id, storedName } = (await upload(videoForm(new Uint8Array(10)))).json();
+  const response = await change("DELETE", id);
+  const remainingPosts = await database.select().from(posts).where(eq(posts.videoId, id));
+
+  expect(response.statusCode).toBe(204);
+  expect((await get(`/api/videos/${id}`)).statusCode).toBe(404);
+  expect(remainingPosts).toEqual([]);
+  expect(await readdir(mediaDir)).not.toContain(storedName);
+});
+
+test("editing or deleting an unknown video answers 404", async () => {
+  expect((await change("PATCH", randomUUID(), { title: "Title" })).statusCode).toBe(404);
+  expect((await change("DELETE", randomUUID())).statusCode).toBe(404);
 });

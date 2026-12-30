@@ -10,5 +10,6 @@ export const MESSAGES = {
   invalidRequest: "The request is not valid.",
   serverError: "Something went wrong.",
   videoNotFound: "This video does not exist.",
+  invalidChanges: "Some of the changes are not valid.",
   notFound: "Not found.",
 } as const;

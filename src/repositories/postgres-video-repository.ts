@@ -1,9 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.js";
 import { posts, videos } from "../db/schema.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
 import { SERVICES } from "../models/post.js";
-import type { NewVideo, VideoWithPosts } from "../models/video.js";
+import type { NewVideo, VideoChanges, VideoWithPosts } from "../models/video.js";
 
 export class PostgresVideoRepository implements VideoRepository {
   constructor(private readonly database: Database) {}
@@ -55,5 +55,28 @@ export class PostgresVideoRepository implements VideoRepository {
       .orderBy(posts.service);
 
     return { ...video, posts: videoPosts };
+  }
+
+  async update(id: string, { details, captions }: VideoChanges): Promise<void> {
+    await this.database.transaction(async (transaction) => {
+      if (Object.keys(details).length > 0) {
+        await transaction.update(videos).set(details).where(eq(videos.id, id));
+      }
+
+      for (const service of SERVICES) {
+        const caption = captions[service];
+
+        if (caption !== undefined) {
+          await transaction
+            .update(posts)
+            .set({ caption })
+            .where(and(eq(posts.videoId, id), eq(posts.service, service)));
+        }
+      }
+    });
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.database.delete(videos).where(eq(videos.id, id));
   }
 }

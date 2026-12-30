@@ -1,4 +1,4 @@
-import type { Post } from "./post.js";
+import type { Post, Service } from "./post.js";
 
 export const LANGUAGES = ["nepali", "english", "both"] as const;
 export const YOUTUBE_TYPES = ["short", "regular"] as const;
@@ -29,3 +29,19 @@ export type NewVideo = Pick<
 >;
 
 export type VideoWithPosts = Video & { posts: Post[] };
+
+export type VideoDetails = Pick<
+  Video,
+  | "title"
+  | "story"
+  | "language"
+  | "youtubeCategory"
+  | "youtubeType"
+  | "madeForKids"
+  | "aiGenerated"
+>;
+
+export interface VideoChanges {
+  details: Partial<VideoDetails>;
+  captions: Partial<Record<Service, string>>;
+}

@@ -4,7 +4,7 @@ import { MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from "../constants/media.js";
 import type { MediaStorage } from "../interfaces/media-storage.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
 import { UnsupportedVideoError, VideoNotFoundError } from "../models/errors.js";
-import type { Language, VideoWithPosts } from "../models/video.js";
+import type { Language, VideoChanges, VideoWithPosts } from "../models/video.js";
 
 export interface VideoUpload {
   originalName: string;
@@ -50,5 +50,18 @@ export class VideoService {
     }
 
     return video;
+  }
+
+  async update(id: string, changes: VideoChanges): Promise<VideoWithPosts> {
+    await this.videos.update(id, changes);
+
+    return this.find(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    const video = await this.find(id);
+
+    await this.videos.delete(id);
+    await this.storage.delete(video.storedName);
   }
 }
