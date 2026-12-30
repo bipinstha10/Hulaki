@@ -30,6 +30,7 @@ const { pool, database } = connectToTestDatabase();
 const videos = new PostgresVideoRepository(database);
 const publisher = new FakePublisher();
 let now = new Date();
+let publishService: PublishService;
 let app: FastifyInstance;
 let mediaDir: string;
 let token: string;
@@ -41,10 +42,12 @@ beforeAll(async () => {
   token = (await authService.signIn(owner))!;
   const storage = new DiskMediaStorage(mediaDir);
 
+  publishService = new PublishService(publisher, storage, videos, () => now);
+
   app = await buildApp({
     authService,
     videoService: new VideoService(storage, videos, MAX_TEST_BYTES),
-    publishService: new PublishService(publisher, storage, videos, () => now),
+    publishService,
     mediaDir,
     username: owner.username,
     secureCookie: false,
@@ -185,6 +188,7 @@ test("a failed database save removes the file", async () => {
     saveAsset: async () => {},
     savePostResult: async () => {},
     claimPosts: async () => [],
+    failInterruptedPosts: async () => 0,
     findById: () => Promise.resolve(null),
     update: () => Promise.resolve(),
     delete: () => Promise.resolve(),
@@ -535,4 +539,69 @@ test("trying again sends only the failed channel and reuses the upload", async (
       expect(post.bufferPostId).toBe(earlier?.bufferPostId);
     }
   }
+});
+
+async function uploadReady() {
+  const { id, storedName } = (await upload(videoForm(randomBytes(16)))).json();
+
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+
+  const video = await videos.findById(id);
+
+  return { id: id as string, storedName: storedName as string, posts: video!.posts };
+}
+
+test("posts interrupted by a restart are marked failed with a warning", async () => {
+  const { id, posts: ready } = await uploadReady();
+  const [first, ...interrupted] = ready;
+
+  await videos.savePostResult(first!.id, {
+    status: "sent",
+    mode: "draft",
+    bufferPostId: "p1",
+    error: null,
+  });
+  await videos.claimPosts(interrupted.map((post) => post.id), "draft");
+
+  expect(await publishService.recoverInterruptedPosts()).toBe(2);
+
+  const saved = await videos.findById(id);
+
+  for (const post of saved!.posts) {
+    expect(post).toMatchObject(
+      post.id === first!.id
+        ? { status: "sent", error: null }
+        : { status: "failed", error: MESSAGES.sendingInterrupted },
+    );
+  }
+});
+
+test("a video cannot be edited or deleted while it is being sent", async () => {
+  const { id, storedName, posts: ready } = await uploadReady();
+
+  await videos.claimPosts([ready[0]!.id], "draft");
+
+  const edit = await change("PATCH", id, { story: "नयाँ" });
+  const removal = await change("DELETE", id);
+
+  expect(edit.statusCode).toBe(409);
+  expect(edit.json().error).toBe(MESSAGES.sendingNow);
+  expect(removal.statusCode).toBe(409);
+  expect(await videos.findById(id)).not.toBeNull();
+  expect(await readdir(mediaDir)).toContain(storedName);
+
+  await publishService.recoverInterruptedPosts();
+});
+
+test("text that was sent is locked, and the rest can still change", async () => {
+  const { id } = await uploadReady();
+
+  publisher.failing = "tiktok";
+  await createDrafts(id);
+  publisher.failing = null;
+
+  expect((await change("PATCH", id, { captions: { youtube: "अर्को" } })).statusCode).toBe(409);
+  expect((await change("PATCH", id, { title: "अर्को" })).statusCode).toBe(409);
+  expect((await change("PATCH", id, { captions: { ...captions, tiktok: "नयाँ" } })).statusCode).toBe(200);
+  expect((await change("DELETE", id)).statusCode).toBe(204);
 });

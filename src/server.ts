@@ -18,14 +18,15 @@ const database = createDatabase(pool);
 const owner = { username: config.username, password: config.password };
 const storage = new DiskMediaStorage(config.mediaDir);
 const videos = new PostgresVideoRepository(database);
+const publishService = new PublishService(
+  new BufferPublisher({ apiKey: config.bufferApiKey, organizationId: config.bufferOrgId }),
+  storage,
+  videos,
+);
 const app = await buildApp({
   authService: new AuthService(owner, new PostgresSessionRepository(database)),
   videoService: new VideoService(storage, videos),
-  publishService: new PublishService(
-    new BufferPublisher({ apiKey: config.bufferApiKey, organizationId: config.bufferOrgId }),
-    storage,
-    videos,
-  ),
+  publishService,
   mediaDir: path.resolve(config.mediaDir),
   username: config.username,
   secureCookie: config.isProduction,
@@ -35,6 +36,13 @@ pool.on("error", (error) => app.log.error(error));
 
 try {
   await runMigrations(database);
+
+  const interrupted = await publishService.recoverInterruptedPosts();
+
+  if (interrupted > 0) {
+    app.log.warn(`${interrupted} posts were interrupted while sending`);
+  }
+
   await app.listen({ host: HOST, port: config.port });
 } catch (error) {
   app.log.error(error);

@@ -263,3 +263,25 @@ test.each([
 
   await expect(publisher.createDraft(draft)).rejects.toThrow(MESSAGES.bufferResultUnknown);
 });
+
+test("a connection lost after sending means the result is unknown", async () => {
+  let attempts = 0;
+  const dropping = createServer((request) => {
+    attempts += 1;
+    request.resume().on("end", () => request.socket.destroy());
+  });
+
+  await new Promise<void>((resolve) => dropping.listen(0, "127.0.0.1", resolve));
+
+  const { port } = dropping.address() as AddressInfo;
+  const cutOff = new BufferPublisher({
+    apiKey: "test-key",
+    organizationId: "org-1",
+    apiUrl: `http://127.0.0.1:${port}`,
+  });
+
+  await expect(cutOff.createDraft(draft)).rejects.toThrow(MESSAGES.bufferResultUnknown);
+  expect(attempts).toBe(1);
+
+  dropping.close();
+});

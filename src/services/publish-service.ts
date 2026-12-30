@@ -22,6 +22,10 @@ export class PublishService {
     return this.publisher.listChannels();
   }
 
+  recoverInterruptedPosts(): Promise<number> {
+    return this.videos.failInterruptedPosts(MESSAGES.sendingInterrupted);
+  }
+
   async uploadVideo(id: string): Promise<string> {
     return this.ensureAsset(await this.find(id));
   }
@@ -55,7 +59,9 @@ export class PublishService {
       throw new PostNotAllowedError(MESSAGES.alreadySent);
     }
 
-    await this.sendDrafts({ ...video, title }, claimed, channels, logError);
+    const current = await this.find(id);
+
+    await this.sendDrafts({ ...current, title: current.title ?? title }, claimed, channels, logError);
 
     return this.find(id);
   }

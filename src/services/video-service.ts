@@ -1,9 +1,10 @@
 import path from "node:path";
 import type { Readable } from "node:stream";
+import { MESSAGES } from "../constants/messages.js";
 import { MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from "../constants/media.js";
 import type { MediaStorage } from "../interfaces/media-storage.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
-import { UnsupportedVideoError, VideoNotFoundError } from "../models/errors.js";
+import { PostNotAllowedError, UnsupportedVideoError, VideoNotFoundError } from "../models/errors.js";
 import type { Language, VideoChanges, VideoWithPosts } from "../models/video.js";
 
 export interface VideoUpload {
@@ -11,6 +12,34 @@ export interface VideoUpload {
   story: string;
   language: Language;
   content: Readable;
+}
+
+const YOUTUBE_FIELDS = ["title", "youtubeCategory", "youtubeType", "madeForKids"] as const;
+
+function checkNotSending(video: VideoWithPosts) {
+  if (video.posts.some(({ status }) => status === "sending")) {
+    throw new PostNotAllowedError(MESSAGES.sendingNow);
+  }
+}
+
+function checkEditable(video: VideoWithPosts, { details, captions }: VideoChanges) {
+  checkNotSending(video);
+
+  const sent = video.posts.filter(({ status }) => status === "sent");
+  const isCaptionLocked = sent.some(
+    ({ service, caption }) => captions[service] !== undefined && captions[service] !== caption,
+  );
+  const lockedFields = [
+    ...(sent.some(({ service }) => service === "youtube") ? YOUTUBE_FIELDS : []),
+    ...(sent.length > 0 ? (["aiGenerated"] as const) : []),
+  ];
+  const isFieldLocked = lockedFields.some(
+    (field) => details[field] !== undefined && details[field] !== video[field],
+  );
+
+  if (isCaptionLocked || isFieldLocked) {
+    throw new PostNotAllowedError(MESSAGES.lockedAfterSending);
+  }
 }
 
 export class VideoService {
@@ -53,7 +82,7 @@ export class VideoService {
   }
 
   async update(id: string, changes: VideoChanges): Promise<VideoWithPosts> {
-    await this.videos.update(id, changes);
+    await this.videos.update(id, changes, (video) => checkEditable(video, changes));
 
     return this.find(id);
   }
@@ -61,7 +90,7 @@ export class VideoService {
   async delete(id: string): Promise<void> {
     const video = await this.find(id);
 
-    await this.videos.delete(id);
+    await this.videos.delete(id, checkNotSending);
     await this.storage.delete(video.storedName);
   }
 }

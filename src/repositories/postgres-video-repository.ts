@@ -1,9 +1,11 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../db/client.js";
 import { posts, videos } from "../db/schema.js";
-import type { VideoRepository } from "../interfaces/video-repository.js";
+import type { VideoCheck, VideoRepository } from "../interfaces/video-repository.js";
 import { SERVICES, type Post, type PostMode, type PostResult } from "../models/post.js";
 import type { NewVideo, VideoChanges, VideoWithPosts } from "../models/video.js";
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export class PostgresVideoRepository implements VideoRepository {
   constructor(private readonly database: Database) {}
@@ -57,8 +59,10 @@ export class PostgresVideoRepository implements VideoRepository {
     return { ...video, posts: videoPosts };
   }
 
-  async update(id: string, { details, captions }: VideoChanges): Promise<void> {
+  async update(id: string, { details, captions }: VideoChanges, check?: VideoCheck): Promise<void> {
     await this.database.transaction(async (transaction) => {
+      await this.checkLocked(transaction, id, check);
+
       if (Object.keys(details).length > 0) {
         await transaction.update(videos).set(details).where(eq(videos.id, id));
       }
@@ -95,7 +99,33 @@ export class PostgresVideoRepository implements VideoRepository {
     await this.database.update(posts).set(result).where(eq(posts.id, postId));
   }
 
-  async delete(id: string): Promise<void> {
-    await this.database.delete(videos).where(eq(videos.id, id));
+  async failInterruptedPosts(message: string): Promise<number> {
+    const interrupted = await this.database
+      .update(posts)
+      .set({ status: "failed", error: message })
+      .where(eq(posts.status, "sending"))
+      .returning({ id: posts.id });
+
+    return interrupted.length;
+  }
+
+  async delete(id: string, check?: VideoCheck): Promise<void> {
+    await this.database.transaction(async (transaction) => {
+      await this.checkLocked(transaction, id, check);
+      await transaction.delete(videos).where(eq(videos.id, id));
+    });
+  }
+
+  private async checkLocked(transaction: Transaction, id: string, check?: VideoCheck) {
+    const videoPosts = await transaction
+      .select()
+      .from(posts)
+      .where(eq(posts.videoId, id))
+      .for("update");
+    const [video] = await transaction.select().from(videos).where(eq(videos.id, id));
+
+    if (video) {
+      check?.({ ...video, posts: videoPosts });
+    }
   }
 }

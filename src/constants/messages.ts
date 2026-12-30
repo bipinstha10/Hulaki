@@ -22,6 +22,9 @@ export const MESSAGES = {
   channelNotConnected: "Connect YouTube, TikTok and Instagram in Buffer first.",
   missingTitle: "Add a title first.",
   missingCaption: "Add a caption for every channel first.",
+  sendingInterrupted: "Hulaki stopped while sending this. Check your drafts in Buffer before trying again.",
+  sendingNow: "This video is being sent. Wait until it finishes.",
+  lockedAfterSending: "This text was already sent to Buffer. Change it in Buffer instead.",
   alreadySent: "This was already sent to Buffer, or is being sent right now.",
   notFound: "Not found.",
 } as const;
