@@ -173,13 +173,13 @@ export function VideoEditor({
           )}
         </div>
       </div>
-      <h2>{video.title || video.originalName}</h2>
+      <h1>{video.title || video.originalName}</h1>
       <div className="editor-grid">
-        <div className="glass preview">
+        <div className="preview">
           <video controls playsInline preload="metadata" src={`/api/videos/${video.id}/file`} />
         </div>
         <fieldset disabled={isBusy}>
-          <section className="glass panel">
+          <section className="block pink">
             <label>
               Title
               <input
@@ -200,7 +200,7 @@ export function VideoEditor({
             isSending={isSending}
             onChoose={(service, isChecked) => setChoices({ ...choices, [service]: isChecked })}
           />
-          <details className="glass panel">
+          <details className="block grey">
             <summary>
               <strong>Post settings</strong>
               <small>
@@ -257,7 +257,7 @@ export function VideoEditor({
               Contains AI-generated content
             </label>
           </details>
-          <details className="glass panel">
+          <details className="block grey">
             <summary>
               <strong>Notes</strong>
               <small>Story and caption language</small>

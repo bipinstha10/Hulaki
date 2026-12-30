@@ -34,7 +34,7 @@ export function LoginForm({ onSignedIn }: { onSignedIn: (username: string) => vo
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
       {error && <p role="alert">{error}</p>}
-      <button disabled={isSending}>{isSending ? "Logging in…" : "Log in"}</button>
+      <button disabled={isSending}>{isSending ? "Signing in…" : "Sign in"}</button>
     </form>
   );
 }

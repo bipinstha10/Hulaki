@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import { Dashboard } from "./Dashboard";
-import { Landing } from "./Landing";
+import { LoginPage } from "./LoginPage";
 import { Logo } from "./Logo";
 import { DASHBOARD_PATH, LOGIN_PATH } from "./navigation";
 import "./styles.css";
@@ -51,17 +51,15 @@ export function App() {
   }
 
   if (!username) {
-    return <Landing error={error} onSignedIn={signIn} />;
+    return <LoginPage error={error} onSignedIn={signIn} />;
   }
 
   return (
     <>
       <header>
-        <h1>
-          <Logo />
-        </h1>
+        <Logo />
         <button type="button" className="quiet" onClick={signOut}>
-          Log out
+          Sign out
         </button>
       </header>
       <main>

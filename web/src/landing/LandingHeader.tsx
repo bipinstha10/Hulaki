@@ -1,5 +1,5 @@
+import { PostmanLogo } from "../art/PostmanLogo";
 import { LOGIN_PATH } from "../navigation";
-import { PostmanLogo } from "./PostmanLogo";
 
 export function LandingHeader() {
   return (

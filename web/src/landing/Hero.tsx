@@ -1,7 +1,8 @@
 import { SERVICES } from "../../../src/models/post";
+import { CatVideo } from "../art/CatVideo";
+import { Hills } from "../art/Hills";
+import { PostmanLogo } from "../art/PostmanLogo";
 import { SERVICE_NAMES } from "../labels";
-import { CatVideo } from "./CatVideo";
-import { PostmanLogo } from "./PostmanLogo";
 
 export function Hero() {
   return (
@@ -28,17 +29,7 @@ export function Hero() {
         role="img"
         aria-label="The Hulaki postman runs past three phones and delivers the same video to YouTube, TikTok and Instagram"
       >
-        <svg
-          className="hills"
-          aria-hidden="true"
-          viewBox="0 0 1300 300"
-          preserveAspectRatio="none"
-        >
-          <path
-            fill="#EFA51A"
-            d="M0 170L170 60L300 140L470 20L640 150L800 50L960 150L1120 40L1300 150V300H0z"
-          />
-        </svg>
+        <Hills />
         <div className="road" />
         <div className="phones">
           {SERVICES.map((service, index) => (

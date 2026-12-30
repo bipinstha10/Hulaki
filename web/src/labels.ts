@@ -21,13 +21,6 @@ export const STATUS_NAMES: Record<PostStatus, string> = {
   failed: "Failed",
 };
 
-export const DELIVERY_STEPS = [
-  { title: "Upload", text: "Add the video and your story notes." },
-  { title: "Write", text: "Give it a title and a caption for each channel." },
-  { title: "Choose", text: "Pick the channels it should go to." },
-  { title: "Check", text: "Review the drafts in Buffer, then publish them there." },
-];
-
 export const YOUTUBE_TYPE_NAMES: Record<YoutubeType, string> = {
   short: "Short",
   regular: "Regular video",

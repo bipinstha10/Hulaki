@@ -1,5 +1,6 @@
 import type { Post } from "../../src/models/post";
 import type { Video } from "./api";
+import { PostmanLogo } from "./art/PostmanLogo";
 import { SERVICE_NAMES, STATUS_NAMES } from "./labels";
 import { videoHref } from "./navigation";
 
@@ -19,14 +20,21 @@ function VideoStatus({ posts }: { posts: Post[] }) {
 
 export function VideoList({ videos }: { videos: Video[] }) {
   if (videos.length === 0) {
-    return <p className="glass panel">No videos yet. Add one with “New video”.</p>;
+    return (
+      <div className="block blue empty">
+        <PostmanLogo variant="colour" />
+        <h2>The postman is waiting.</h2>
+        <p>No videos yet. Add one with “New video”.</p>
+      </div>
+    );
   }
 
   return (
-    <ul className="videos">
+    <ul className="block grey rows">
       {videos.map((video) => (
         <li key={video.id}>
-          <a href={videoHref(video.id)} className="glass video">
+          <a href={videoHref(video.id)} className="row video">
+            <span className="play" aria-hidden="true" />
             <span className="video-name">
               <strong>{video.title || video.originalName}</strong>
               <small>

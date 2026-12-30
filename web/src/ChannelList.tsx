@@ -25,9 +25,9 @@ export function ChannelList() {
   return (
     <>
       {channels.length === 0 && <p>No channels are connected in Buffer.</p>}
-      <ul>
+      <ul className="rows">
         {channels.map((channel) => (
-          <li key={channel.id}>
+          <li key={channel.id} className="row">
             <strong>{SERVICE_NAMES[channel.service]}</strong>
             <span>{channel.name}</span>
             {channel.isQueuePaused && <em>Queue paused</em>}

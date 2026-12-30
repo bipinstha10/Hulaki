@@ -47,8 +47,8 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
   }
 
   return (
-    <section className="glass panel">
-      <h3>New video</h3>
+    <section className="block blue">
+      <h2>New video</h2>
       <form onSubmit={submit}>
         {/* The server reads the fields in order, so the video stays last. */}
         <label>

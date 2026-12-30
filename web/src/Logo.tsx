@@ -1,11 +1,11 @@
-import logoOnDark from "./assets/hulaki-runner-logo-on-dark.svg";
-import logo from "./assets/hulaki-runner-logo.svg";
+import { PostmanLogo } from "./art/PostmanLogo";
+import { LANDING_PATH } from "./navigation";
 
 export function Logo() {
   return (
-    <picture className="logo">
-      <source srcSet={logoOnDark} media="(prefers-color-scheme: dark)" />
-      <img src={logo} alt="Hulaki" />
-    </picture>
+    <a href={LANDING_PATH} className="brand">
+      <PostmanLogo variant="colour" width="44" height="45" />
+      hulaki
+    </a>
   );
 }

@@ -12,11 +12,11 @@ interface SendPanelProps {
 
 export function SendPanel({ video, choices, isSending, onChoose }: SendPanelProps) {
   return (
-    <section className="glass panel">
-      <h3>Send to</h3>
+    <section className="block grey">
+      <h2>Send to</h2>
       <ul className="channels">
         {video.posts.map((post) => (
-          <li key={post.id} className="inset">
+          <li key={post.id} className="row">
             <label className="check">
               <input
                 type="checkbox"

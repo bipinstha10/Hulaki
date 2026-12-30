@@ -116,22 +116,22 @@ export function Dashboard() {
       )}
       {/* Hidden instead of removed, so a running upload keeps its progress. */}
       <div className="dashboard" hidden={Boolean(openVideo)}>
+        <div className="section-head">
+          <h1>Your videos</h1>
+          {!isAdding && (
+            <button type="button" onClick={() => setIsAdding(true)}>
+              New video
+            </button>
+          )}
+        </div>
         <div className="stack">
-          <div className="section-head">
-            <h2>Your videos</h2>
-            {!isAdding && (
-              <button type="button" onClick={() => setIsAdding(true)}>
-                New video
-              </button>
-            )}
-          </div>
           {isAdding && (
             <UploadForm onUploaded={finishUpload} onCancel={() => setIsAdding(false)} />
           )}
           {isLoading ? <p>Loading videos…</p> : <VideoList videos={videos} />}
         </div>
-        <section className="glass panel">
-          <h3>Your channels</h3>
+        <section className="block yellow">
+          <h2>Your channels</h2>
           <ChannelList />
         </section>
       </div>
