@@ -1,9 +1,12 @@
+import { tmpdir } from "node:os";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app.js";
 import { SESSION_COOKIE } from "./constants/auth.js";
+import { DiskMediaStorage } from "./repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "./repositories/postgres-session-repository.js";
 import { AuthService } from "./services/auth-service.js";
+import { VideoService } from "./services/video-service.js";
 import { connectToTestDatabase } from "./testing/database.js";
 
 const owner = { username: "owner", password: "a-long-test-password" };
@@ -11,10 +14,11 @@ const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
 const authService = new AuthService(owner, new PostgresSessionRepository(database));
+const videoService = new VideoService(new DiskMediaStorage(tmpdir()));
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildApp({ authService, username: owner.username, secureCookie: false });
+  app = await buildApp({ authService, videoService, username: owner.username, secureCookie: false });
 });
 
 afterAll(async () => {
@@ -78,7 +82,7 @@ test("signing in opens protected routes until signing out", async () => {
 });
 
 test("the cookie is marked secure in production", async () => {
-  const productionApp = await buildApp({ authService, username: owner.username, secureCookie: true });
+  const productionApp = await buildApp({ authService, videoService, username: owner.username, secureCookie: true });
   const response = await productionApp.inject({
     method: "POST",
     url: "/api/login",

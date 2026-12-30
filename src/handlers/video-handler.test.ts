@@ -1,0 +1,79 @@
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { buildApp } from "../app.js";
+import { SESSION_COOKIE } from "../constants/auth.js";
+import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
+import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
+import { AuthService } from "../services/auth-service.js";
+import { VideoService } from "../services/video-service.js";
+import { connectToTestDatabase } from "../testing/database.js";
+
+const owner = { username: "owner", password: "a-long-test-password" };
+const sameSite = { "sec-fetch-site": "same-origin" };
+
+const { pool, database } = connectToTestDatabase();
+let app: FastifyInstance;
+let mediaDir: string;
+let token: string;
+
+beforeAll(async () => {
+  const authService = new AuthService(owner, new PostgresSessionRepository(database));
+
+  mediaDir = await mkdtemp(path.join(tmpdir(), "hulaki-test-"));
+  token = (await authService.signIn(owner))!;
+  app = await buildApp({
+    authService,
+    videoService: new VideoService(new DiskMediaStorage(mediaDir)),
+    username: owner.username,
+    secureCookie: false,
+  });
+});
+
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+  await rm(mediaDir, { recursive: true });
+});
+
+function upload(form: FormData, cookies = { [SESSION_COOKIE]: token }) {
+  return app.inject({ method: "POST", url: "/api/videos", payload: form, headers: sameSite, cookies });
+}
+
+function videoForm(content: Uint8Array<ArrayBuffer>, name = "My Story.MP4") {
+  const form = new FormData();
+
+  form.append("video", new Blob([content]), name);
+
+  return form;
+}
+
+test("an uploaded video is saved complete under a new name", async () => {
+  const content = new Uint8Array(randomBytes(5 * 1024 * 1024));
+  const response = await upload(videoForm(content));
+  const { storedName, size } = response.json();
+
+  expect(response.statusCode).toBe(201);
+  expect(size).toBe(content.length);
+  expect(storedName).toMatch(/^[0-9a-f-]{36}\.mp4$/);
+  expect((await readFile(path.join(mediaDir, storedName))).equals(content)).toBe(true);
+});
+
+test("a form without a file is rejected", async () => {
+  const form = new FormData();
+
+  form.append("note", "no file here");
+
+  expect((await upload(form)).statusCode).toBe(400);
+});
+
+test("a signed-out upload is rejected and saves nothing", async () => {
+  const before = await readdir(mediaDir);
+  const response = await upload(videoForm(new Uint8Array(10)), { [SESSION_COOKIE]: "made-up" });
+
+  expect(response.statusCode).toBe(401);
+  expect(await readdir(mediaDir)).toEqual(before);
+});

@@ -8,6 +8,7 @@ const schema = z.object({
   APP_PASSWORD: z.string().min(MIN_PASSWORD_LENGTH),
   PORT: z.coerce.number().int().min(1).max(65535).default(DEFAULT_PORT),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  MEDIA_DIR: z.string().min(1),
 });
 
 export function loadConfig() {
@@ -26,6 +27,7 @@ export function loadConfig() {
     password: result.data.APP_PASSWORD,
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
+    mediaDir: result.data.MEDIA_DIR,
     isProduction: result.data.NODE_ENV === "production",
   };
 }
