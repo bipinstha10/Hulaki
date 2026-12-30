@@ -14,5 +14,9 @@ export const MESSAGES = {
   bufferKeyRejected: "Buffer rejected the API key. Check BUFFER_API_KEY in .env.",
   bufferUnreachable: "Buffer could not be reached. Try again in a moment.",
   bufferFailed: "Buffer could not complete the request.",
+  bufferUploadNotAllowed: "The Buffer key cannot upload. It needs the assets:write permission.",
+  bufferVideoRejected: "Buffer could not read this video.",
+  bufferTooManyUploads: "Too many uploads to Buffer. Wait a few minutes and try again.",
+  bufferVideoTooLarge: "Videos over 100 MB cannot be sent to Buffer yet.",
   notFound: "Not found.",
 } as const;

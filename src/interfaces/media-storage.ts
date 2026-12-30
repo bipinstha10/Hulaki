@@ -7,5 +7,6 @@ export interface StoredFile {
 
 export interface MediaStorage {
   save(content: Readable, extension: string, maxBytes: number): Promise<StoredFile>;
+  open(storedName: string): Promise<Blob>;
   delete(storedName: string): Promise<void>;
 }

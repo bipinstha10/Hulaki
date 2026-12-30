@@ -16,14 +16,15 @@ const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 const database = createDatabase(pool);
 const owner = { username: config.username, password: config.password };
+const storage = new DiskMediaStorage(config.mediaDir);
+const videos = new PostgresVideoRepository(database);
 const app = await buildApp({
   authService: new AuthService(owner, new PostgresSessionRepository(database)),
-  videoService: new VideoService(
-    new DiskMediaStorage(config.mediaDir),
-    new PostgresVideoRepository(database),
-  ),
+  videoService: new VideoService(storage, videos),
   publishService: new PublishService(
     new BufferPublisher({ apiKey: config.bufferApiKey, organizationId: config.bufferOrgId }),
+    storage,
+    videos,
   ),
   mediaDir: path.resolve(config.mediaDir),
   username: config.username,

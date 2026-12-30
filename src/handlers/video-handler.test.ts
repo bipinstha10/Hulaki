@@ -19,6 +19,7 @@ import { AuthService } from "../services/auth-service.js";
 import { PublishService } from "../services/publish-service.js";
 import { VideoService } from "../services/video-service.js";
 import { connectToTestDatabase } from "../testing/database.js";
+import { FakePublisher } from "../testing/fake-publisher.js";
 
 const owner = { username: "owner", password: "a-long-test-password" };
 const MAX_TEST_BYTES = 6 * 1024 * 1024;
@@ -26,6 +27,8 @@ const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
 const videos = new PostgresVideoRepository(database);
+const publisher = new FakePublisher();
+let now = new Date();
 let app: FastifyInstance;
 let mediaDir: string;
 let token: string;
@@ -35,10 +38,12 @@ beforeAll(async () => {
 
   mediaDir = await mkdtemp(path.join(tmpdir(), "hulaki-test-"));
   token = (await authService.signIn(owner))!;
+  const storage = new DiskMediaStorage(mediaDir);
+
   app = await buildApp({
     authService,
-    videoService: new VideoService(new DiskMediaStorage(mediaDir), videos, MAX_TEST_BYTES),
-    publishService: new PublishService({ listChannels: async () => [] }),
+    videoService: new VideoService(storage, videos, MAX_TEST_BYTES),
+    publishService: new PublishService(publisher, storage, videos, () => now),
     mediaDir,
     username: owner.username,
     secureCookie: false,
@@ -176,6 +181,7 @@ test("a failed database save removes the file", async () => {
   const brokenVideos: VideoRepository = {
     create: () => Promise.reject(new Error("database is down")),
     list: () => Promise.resolve([]),
+    saveAsset: async () => {},
     findById: () => Promise.resolve(null),
     update: () => Promise.resolve(),
     delete: () => Promise.resolve(),
@@ -302,4 +308,34 @@ test("deleting a video removes its row, its posts and its file", async () => {
 test("editing or deleting an unknown video answers 404", async () => {
   expect((await change("PATCH", randomUUID(), { title: "Title" })).statusCode).toBe(404);
   expect((await change("DELETE", randomUUID())).statusCode).toBe(404);
+});
+
+function uploadToBuffer(id: string) {
+  return app.inject({
+    method: "POST",
+    url: `/api/videos/${id}/buffer-upload`,
+    headers: sameSite,
+    cookies: { [SESSION_COOKIE]: token },
+  });
+}
+
+test("a video is uploaded to Buffer once and reused for six days", async () => {
+  const content = randomBytes(1024);
+  const { id, storedName } = (await upload(videoForm(content))).json();
+  const day = 24 * 60 * 60 * 1000;
+  const start = now.getTime();
+
+  expect((await uploadToBuffer(id)).json()).toEqual({ assetId: "asset-1" });
+  expect(publisher.uploads[0]?.filename).toBe(storedName);
+  expect(publisher.uploads[0]?.bytes.equals(content)).toBe(true);
+
+  now = new Date(start + 5 * day);
+  expect((await uploadToBuffer(id)).json()).toEqual({ assetId: "asset-1" });
+
+  now = new Date(start + 6 * day);
+  expect((await uploadToBuffer(id)).json()).toEqual({ assetId: "asset-2" });
+});
+
+test("an unknown video cannot be uploaded to Buffer", async () => {
+  expect((await uploadToBuffer(randomUUID())).statusCode).toBe(404);
 });

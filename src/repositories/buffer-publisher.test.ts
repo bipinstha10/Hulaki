@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -6,16 +7,16 @@ import { BufferPublisher } from "./buffer-publisher.js";
 
 const channel = { id: "c1", name: "My channel", service: "youtube", isQueuePaused: false };
 let reply: { status: number; body: string };
-let received: { authorization?: string; body: any };
+let received: { headers: IncomingMessage["headers"]; body: Buffer };
 
 const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
-  let body = "";
+  const pieces: Buffer[] = [];
 
-  for await (const chunk of request) {
-    body += chunk;
+  for await (const piece of request) {
+    pieces.push(piece);
   }
 
-  received = { authorization: request.headers.authorization, body: JSON.parse(body) };
+  received = { headers: request.headers, body: Buffer.concat(pieces) };
   response.writeHead(reply.status, { "content-type": "application/json" }).end(reply.body);
 });
 let publisher: BufferPublisher;
@@ -28,6 +29,7 @@ beforeAll(async () => {
     apiKey: "test-key",
     organizationId: "org-1",
     apiUrl: `http://127.0.0.1:${port}`,
+    uploadUrl: `http://127.0.0.1:${port}/uploads`,
   });
 });
 
@@ -40,8 +42,8 @@ test("lists the channels Hulaki supports and skips the rest", async () => {
   reply = { status: 200, body: JSON.stringify({ data: { channels: [channel, other] } }) };
 
   expect(await publisher.listChannels()).toEqual([channel]);
-  expect(received.authorization).toBe("Bearer test-key");
-  expect(received.body.variables).toEqual({ orgId: "org-1" });
+  expect(received.headers.authorization).toBe("Bearer test-key");
+  expect(JSON.parse(received.body.toString()).variables).toEqual({ orgId: "org-1" });
 });
 
 test("a rejected key gives a clear message", async () => {
@@ -68,4 +70,40 @@ test("an unreachable Buffer is reported", async () => {
   });
 
   await expect(offline.listChannels()).rejects.toThrow(MESSAGES.bufferUnreachable);
+});
+
+test("uploads a video with every byte and the headers Buffer needs", async () => {
+  const content = randomBytes(1024 * 1024);
+  reply = { status: 201, body: JSON.stringify({ id: "a1", type: "video", status: "ready" }) };
+
+  expect(await publisher.uploadVideo(new Blob([content]), "story.mp4")).toBe("a1");
+  expect(received.body.equals(content)).toBe(true);
+  expect(received.headers).toMatchObject({
+    authorization: "Bearer test-key",
+    "tus-resumable": "1.0.0",
+    "content-type": "application/offset+octet-stream",
+    "content-length": String(content.length),
+    "upload-length": String(content.length),
+    "upload-metadata": "filename c3RvcnkubXA0,organizationId b3JnLTE=",
+  });
+});
+
+test.each([
+  [401, MESSAGES.bufferKeyRejected],
+  [403, MESSAGES.bufferUploadNotAllowed],
+  [422, MESSAGES.bufferVideoRejected],
+  [429, MESSAGES.bufferTooManyUploads],
+  [500, MESSAGES.bufferFailed],
+])("an upload refused with %i is explained", async (status, message) => {
+  reply = { status, body: "refused" };
+
+  await expect(publisher.uploadVideo(new Blob(["x"]), "story.mp4")).rejects.toThrow(message);
+});
+
+test("a video over 100 MB is refused before sending", async () => {
+  const large = { size: 100_000_001 } as Blob;
+
+  await expect(publisher.uploadVideo(large, "story.mp4")).rejects.toThrow(
+    MESSAGES.bufferVideoTooLarge,
+  );
 });

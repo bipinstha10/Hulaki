@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, openAsBlob } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
@@ -43,6 +43,10 @@ export class DiskMediaStorage implements MediaStorage {
     }
 
     return { storedName, size: file.bytesWritten };
+  }
+
+  async open(storedName: string): Promise<Blob> {
+    return openAsBlob(path.join(this.folder, storedName));
   }
 
   async delete(storedName: string): Promise<void> {

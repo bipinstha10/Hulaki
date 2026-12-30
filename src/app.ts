@@ -6,6 +6,7 @@ import { MESSAGES } from "./constants/messages.js";
 import { addAuthRoutes } from "./handlers/auth-handler.js";
 import { addChannelRoutes } from "./handlers/channel-handler.js";
 import { addErrorHandler } from "./handlers/error-handler.js";
+import { addPublishRoutes } from "./handlers/publish-handler.js";
 import { addVideoRoutes } from "./handlers/video-handler.js";
 import { addCrossSiteCheck } from "./plugins/cross-site-check.js";
 import { addSignInGuard } from "./plugins/sign-in-guard.js";
@@ -39,6 +40,7 @@ export async function buildApp(options: AppOptions) {
   addAuthRoutes(app, options);
   addVideoRoutes(app, options);
   addChannelRoutes(app, options);
+  addPublishRoutes(app, options);
 
   return app;
 }

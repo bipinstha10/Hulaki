@@ -4,9 +4,9 @@ import { z } from "zod";
 import { MAX_CAPTION_LENGTH, MAX_TITLE_LENGTH } from "../constants/limits.js";
 import { MESSAGES } from "../constants/messages.js";
 import { YOUTUBE_CATEGORIES } from "../constants/youtube.js";
-import { VideoNotFoundError } from "../models/errors.js";
 import { LANGUAGES, YOUTUBE_TYPES } from "../models/video.js";
 import type { VideoService } from "../services/video-service.js";
+import { readId } from "./read-id.js";
 
 const detailsSchema = z.object({
   story: z.string().trim().min(1),
@@ -34,22 +34,10 @@ const changesSchema = z
   })
   .partial();
 
-const paramsSchema = z.object({ id: z.uuid() });
-
 function readField(upload: MultipartFile, name: string) {
   const field = upload.fields[name];
 
   return field && "value" in field ? field.value : undefined;
-}
-
-function readId(params: unknown) {
-  const result = paramsSchema.safeParse(params);
-
-  if (!result.success) {
-    throw new VideoNotFoundError();
-  }
-
-  return result.data.id;
 }
 
 interface VideoRouteOptions {

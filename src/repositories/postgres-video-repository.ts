@@ -76,6 +76,13 @@ export class PostgresVideoRepository implements VideoRepository {
     });
   }
 
+  async saveAsset(id: string, assetId: string, uploadedAt: Date): Promise<void> {
+    await this.database
+      .update(videos)
+      .set({ bufferAssetId: assetId, assetUploadedAt: uploadedAt })
+      .where(eq(videos.id, id));
+  }
+
   async delete(id: string): Promise<void> {
     await this.database.delete(videos).where(eq(videos.id, id));
   }

@@ -10,17 +10,17 @@ import { AuthService } from "./services/auth-service.js";
 import { PublishService } from "./services/publish-service.js";
 import { VideoService } from "./services/video-service.js";
 import { connectToTestDatabase } from "./testing/database.js";
+import { FakePublisher } from "./testing/fake-publisher.js";
 
 const owner = { username: "owner", password: "a-long-test-password" };
 const sameSite = { "sec-fetch-site": "same-origin" };
 
 const { pool, database } = connectToTestDatabase();
 const authService = new AuthService(owner, new PostgresSessionRepository(database));
-const videoService = new VideoService(
-  new DiskMediaStorage(tmpdir()),
-  new PostgresVideoRepository(database),
-);
-const publishService = new PublishService({ listChannels: async () => [] });
+const storage = new DiskMediaStorage(tmpdir());
+const videos = new PostgresVideoRepository(database);
+const videoService = new VideoService(storage, videos);
+const publishService = new PublishService(new FakePublisher(), storage, videos);
 let app: FastifyInstance;
 
 beforeAll(async () => {
