@@ -1,0 +1,7 @@
+export const SERVICES = ["youtube", "tiktok", "instagram"] as const;
+export const POST_STATUSES = ["pending", "sending", "sent", "failed"] as const;
+export const POST_MODES = ["draft", "queue"] as const;
+
+export type Service = (typeof SERVICES)[number];
+export type PostStatus = (typeof POST_STATUSES)[number];
+export type PostMode = (typeof POST_MODES)[number];
