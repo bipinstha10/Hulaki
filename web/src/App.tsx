@@ -3,6 +3,8 @@ import { api, ApiError } from "./api";
 import { Dashboard } from "./Dashboard";
 import { Landing } from "./Landing";
 import { Logo } from "./Logo";
+import { DASHBOARD_PATH, LOGIN_PATH } from "./navigation";
+import "./styles.css";
 
 export function App() {
   const [username, setUsername] = useState<string | null>(null);
@@ -20,6 +22,14 @@ export function App() {
       })
       .finally(() => setIsLoading(false));
   }, []);
+
+  useEffect(() => {
+    const path = username ? DASHBOARD_PATH : LOGIN_PATH;
+
+    if (!isLoading && window.location.pathname !== path) {
+      window.history.replaceState(null, "", path + window.location.hash);
+    }
+  }, [isLoading, username]);
 
   function signIn(name: string) {
     setError("");
@@ -51,7 +61,7 @@ export function App() {
           <Logo />
         </h1>
         <button type="button" className="quiet" onClick={signOut}>
-          Sign out
+          Log out
         </button>
       </header>
       <main>

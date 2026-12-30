@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { SERVICES } from "../../src/models/post";
 import { DELIVERY_STEPS, SERVICE_NAMES } from "./labels";
 import { LoginForm } from "./LoginForm";
@@ -9,6 +10,13 @@ interface LandingProps {
 }
 
 export function Landing({ error, onSignedIn }: LandingProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  function openLogin() {
+    dialog.current?.showModal();
+    dialog.current?.querySelector("input")?.focus();
+  }
+
   return (
     <>
       <header>
@@ -22,19 +30,23 @@ export function Landing({ error, onSignedIn }: LandingProps) {
               Upload a video once. Hulaki sends it to each channel as a Buffer draft, so you can
               check it before it goes live.
             </p>
-            <ul className="route" aria-label="Channels">
+            {error && <p role="alert">{error}</p>}
+            <button type="button" onClick={openLogin}>
+              Log in
+            </button>
+          </div>
+          <div className="parcel">
+            <div className="glass parcel-video" aria-hidden="true" />
+            <ul aria-label="Channels">
               {SERVICES.map((service) => (
-                <li key={service}>{SERVICE_NAMES[service]}</li>
+                <li key={service} className="glass">
+                  {SERVICE_NAMES[service]}
+                </li>
               ))}
             </ul>
           </div>
-          <section className="card">
-            <h2>Sign in</h2>
-            {error && <p role="alert">{error}</p>}
-            <LoginForm onSignedIn={onSignedIn} />
-          </section>
         </div>
-        <section>
+        <section className="glass panel">
           <h2>How a video gets delivered</h2>
           <ol className="steps">
             {DELIVERY_STEPS.map(({ title, text }) => (
@@ -50,6 +62,15 @@ export function Landing({ error, onSignedIn }: LandingProps) {
         <span lang="ne">हुलाकी</span> is Nepali for postal carrier. This is a private app with one
         owner.
       </footer>
+      <dialog ref={dialog} className="glass" aria-labelledby="login-title">
+        <div className="section-head">
+          <h2 id="login-title">Log in</h2>
+          <button type="button" className="quiet" onClick={() => dialog.current?.close()}>
+            Close
+          </button>
+        </div>
+        <LoginForm onSignedIn={onSignedIn} />
+      </dialog>
     </>
   );
 }
