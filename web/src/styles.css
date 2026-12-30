@@ -1,8 +1,8 @@
 :root {
   color-scheme: light dark;
   --line: light-dark(#d5d9e0, #3a404b);
-  --accent: light-dark(#1d4ed8, #8fb4ff);
-  --on-accent: light-dark(#ffffff, #10141c);
+  --accent: light-dark(#1b2333, #dfe5f2);
+  --on-accent: light-dark(#ffffff, #1b2333);
   --error: light-dark(#b42318, #ff9a8f);
   font-family: system-ui, "Noto Sans Devanagari", sans-serif;
   line-height: 1.6;
@@ -26,6 +26,16 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.logo {
+  margin: 0;
+}
+
+.logo img {
+  display: block;
+  height: 3.5rem;
 }
 
 form,

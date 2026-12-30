@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
+import logoOnDark from "./assets/hulaki-runner-logo-on-dark.svg";
+import logo from "./assets/hulaki-runner-logo.svg";
 import { Dashboard } from "./Dashboard";
 import { LoginForm } from "./LoginForm";
 
@@ -36,7 +38,12 @@ export function App() {
   return (
     <main>
       <header>
-        <h1>Hulaki</h1>
+        <h1 className="logo">
+          <picture>
+            <source srcSet={logoOnDark} media="(prefers-color-scheme: dark)" />
+            <img src={logo} alt="Hulaki" />
+          </picture>
+        </h1>
         {username && (
           <button type="button" className="quiet" onClick={signOut}>
             Sign out
