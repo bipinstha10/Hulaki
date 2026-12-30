@@ -20,6 +20,10 @@ export function Dashboard() {
     }
   }
 
+  function replaceVideo(saved: Video) {
+    setVideos((current) => current.map((video) => (video.id === saved.id ? saved : video)));
+  }
+
   useEffect(() => {
     refresh();
   }, []);
@@ -28,7 +32,7 @@ export function Dashboard() {
     <>
       <UploadForm onUploaded={refresh} />
       {error && <p role="alert">{error}</p>}
-      {isLoading ? <p>Loading videos…</p> : <VideoList videos={videos} />}
+      {isLoading ? <p>Loading videos…</p> : <VideoList videos={videos} onSaved={replaceVideo} />}
       <ChannelList />
     </>
   );

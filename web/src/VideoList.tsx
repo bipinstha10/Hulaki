@@ -1,7 +1,16 @@
+import { useState } from "react";
 import type { Video } from "./api";
 import { SERVICE_NAMES, STATUS_NAMES } from "./labels";
+import { VideoEditor } from "./VideoEditor";
 
-export function VideoList({ videos }: { videos: Video[] }) {
+interface VideoListProps {
+  videos: Video[];
+  onSaved: (video: Video) => void;
+}
+
+export function VideoList({ videos, onSaved }: VideoListProps) {
+  const [openId, setOpenId] = useState<string | null>(null);
+
   return (
     <section>
       <h2>Your videos</h2>
@@ -21,6 +30,15 @@ export function VideoList({ videos }: { videos: Video[] }) {
                 </span>
               ))}
             </span>
+            <button
+              type="button"
+              className="quiet"
+              aria-expanded={openId === video.id}
+              onClick={() => setOpenId(openId === video.id ? null : video.id)}
+            >
+              {openId === video.id ? "Close" : "Open"}
+            </button>
+            {openId === video.id && <VideoEditor video={video} onSaved={onSaved} />}
           </li>
         ))}
       </ul>

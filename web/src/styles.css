@@ -29,13 +29,40 @@ header {
 }
 
 form,
+fieldset,
 label {
   display: grid;
   gap: 0.5rem;
 }
 
-form {
+form,
+fieldset {
   gap: 1rem;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+video {
+  width: 100%;
+  max-height: 24rem;
+  border-radius: 0.5rem;
+  background: #000;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.check input {
+  width: 1.25rem;
+  min-height: 1.25rem;
 }
 
 input,
@@ -70,6 +97,10 @@ button:disabled {
 progress {
   width: 100%;
   accent-color: var(--accent);
+}
+
+.video button.quiet {
+  justify-self: start;
 }
 
 .video {
