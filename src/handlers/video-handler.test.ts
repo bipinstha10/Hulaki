@@ -505,3 +505,34 @@ test("a failed upload marks every post failed and creates no drafts", async () =
     expect(post).toMatchObject({ status: "failed", error: "Upload refused" });
   }
 });
+
+test("trying again sends only the failed channel and reuses the upload", async () => {
+  const { id } = (await upload(videoForm(randomBytes(16)))).json();
+  const uploadsBefore = publisher.uploads.length;
+
+  publisher.drafts.length = 0;
+  await videos.update(id, { details: { title: "एक्लो आमा" }, captions });
+  publisher.failing = "tiktok";
+  await createDrafts(id);
+  publisher.failing = null;
+
+  const first = await videos.findById(id);
+  const second = (await createDrafts(id)).json();
+
+  expect(publisher.drafts.map(({ service }) => service).sort()).toEqual([
+    "instagram",
+    "tiktok",
+    "youtube",
+  ]);
+  expect(publisher.uploads).toHaveLength(uploadsBefore + 1);
+
+  for (const post of second.posts) {
+    const earlier = first?.posts.find(({ service }) => service === post.service);
+
+    expect(post).toMatchObject({ status: "sent", error: null });
+
+    if (post.service !== "tiktok") {
+      expect(post.bufferPostId).toBe(earlier?.bufferPostId);
+    }
+  }
+});
