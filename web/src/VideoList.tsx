@@ -15,9 +15,8 @@ export function VideoList({ videos, sendingIds, onSaved, onSend }: VideoListProp
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <section>
-      <h2>Your videos</h2>
-      {videos.length === 0 && <p>No videos yet.</p>}
+    <>
+      {videos.length === 0 && <p>No videos yet. Add one with “New video”.</p>}
       <ul>
         {videos.map((video) => (
           <li key={video.id} className="video">
@@ -28,7 +27,7 @@ export function VideoList({ videos, sendingIds, onSaved, onSend }: VideoListProp
             </small>
             <span className="statuses">
               {video.posts.map((post) => (
-                <span key={post.id}>
+                <span key={post.id} data-status={post.status}>
                   {SERVICE_NAMES[post.service]}: {STATUS_NAMES[post.status]}
                 </span>
               ))}
@@ -55,6 +54,6 @@ export function VideoList({ videos, sendingIds, onSaved, onSend }: VideoListProp
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }

@@ -14,15 +14,19 @@ function findProblem(file: File) {
   return file.size > MAX_VIDEO_BYTES ? MESSAGES.videoTooLarge : "";
 }
 
-export function UploadForm({ onUploaded }: { onUploaded: (video: Video) => void }) {
+interface UploadFormProps {
+  onUploaded: (video: Video) => void;
+  onCancel: () => void;
+}
+
+export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const element = event.currentTarget;
-    const form = new FormData(element);
+    const form = new FormData(event.currentTarget);
     const problem = findProblem(form.get("video") as File);
 
     setError(problem);
@@ -35,7 +39,6 @@ export function UploadForm({ onUploaded }: { onUploaded: (video: Video) => void 
 
     try {
       onUploaded(await uploadVideo(form, setPercent));
-      element.reset();
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -44,13 +47,13 @@ export function UploadForm({ onUploaded }: { onUploaded: (video: Video) => void 
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>New video</h2>
       <form onSubmit={submit}>
         {/* The server reads the fields in order, so the video stays last. */}
         <label>
           Story notes
-          <textarea name="story" rows={5} required />
+          <textarea name="story" rows={5} required autoFocus />
         </label>
         <label>
           Caption language
@@ -68,9 +71,14 @@ export function UploadForm({ onUploaded }: { onUploaded: (video: Video) => void 
         </label>
         {error && <p role="alert">{error}</p>}
         {percent !== null && <progress value={percent} max={100} aria-label="Upload progress" />}
-        <button disabled={percent !== null}>
-          {percent === null ? "Upload" : percent < 100 ? `Uploading ${percent}%` : "Saving…"}
-        </button>
+        <div className="actions">
+          <button disabled={percent !== null}>
+            {percent === null ? "Upload" : percent < 100 ? `Uploading ${percent}%` : "Saving…"}
+          </button>
+          <button type="button" className="quiet" disabled={percent !== null} onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
       </form>
     </section>
   );

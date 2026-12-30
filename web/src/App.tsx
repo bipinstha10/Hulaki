@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import logoOnDark from "./assets/hulaki-runner-logo-on-dark.svg";
-import logo from "./assets/hulaki-runner-logo.svg";
 import { Dashboard } from "./Dashboard";
-import { LoginForm } from "./LoginForm";
+import { Landing } from "./Landing";
+import { Logo } from "./Logo";
 
 export function App() {
   const [username, setUsername] = useState<string | null>(null);
@@ -22,9 +21,15 @@ export function App() {
       .finally(() => setIsLoading(false));
   }, []);
 
+  function signIn(name: string) {
+    setError("");
+    setUsername(name);
+  }
+
   async function signOut() {
     try {
       await api.logout();
+      setError("");
       setUsername(null);
     } catch (failure) {
       setError((failure as Error).message);
@@ -35,23 +40,24 @@ export function App() {
     return <main>Loading…</main>;
   }
 
+  if (!username) {
+    return <Landing error={error} onSignedIn={signIn} />;
+  }
+
   return (
-    <main>
+    <>
       <header>
-        <h1 className="logo">
-          <picture>
-            <source srcSet={logoOnDark} media="(prefers-color-scheme: dark)" />
-            <img src={logo} alt="Hulaki" />
-          </picture>
+        <h1>
+          <Logo />
         </h1>
-        {username && (
-          <button type="button" className="quiet" onClick={signOut}>
-            Sign out
-          </button>
-        )}
+        <button type="button" className="quiet" onClick={signOut}>
+          Sign out
+        </button>
       </header>
-      {error && <p role="alert">{error}</p>}
-      {username ? <Dashboard /> : <LoginForm onSignedIn={setUsername} />}
-    </main>
+      <main>
+        {error && <p role="alert">{error}</p>}
+        <Dashboard />
+      </main>
+    </>
   );
 }

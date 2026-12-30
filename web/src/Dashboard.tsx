@@ -8,6 +8,7 @@ import { VideoList } from "./VideoList";
 const REFRESH_MS = 2000;
 
 export function Dashboard() {
+  const [isAdding, setIsAdding] = useState(false);
   const [sendingIds, setSendingIds] = useState<string[]>([]);
   const [videos, setVideos] = useState<Video[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,6 +40,11 @@ export function Dashboard() {
     }
   }
 
+  function finishUpload() {
+    setIsAdding(false);
+    refresh();
+  }
+
   const isAnySending =
     sendingIds.length > 0 ||
     videos.some(({ posts }) => posts.some(({ status }) => status === "sending"));
@@ -58,18 +64,35 @@ export function Dashboard() {
   }, [isAnySending]);
 
   return (
-    <>
-      <UploadForm onUploaded={refresh} />
-      {error && <p role="alert">{error}</p>}
-      {isLoading ? <p>Loading videos…</p> : (
-        <VideoList
-          videos={videos}
-          sendingIds={sendingIds}
-          onSaved={replaceVideo}
-          onSend={sendDrafts}
-        />
-      )}
-      <ChannelList />
-    </>
+    <div className="dashboard">
+      <div className="stack">
+        {isAdding && (
+          <UploadForm onUploaded={finishUpload} onCancel={() => setIsAdding(false)} />
+        )}
+        <section className="card">
+          <div className="section-head">
+            <h2>Your videos</h2>
+            {!isAdding && (
+              <button type="button" onClick={() => setIsAdding(true)}>
+                New video
+              </button>
+            )}
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {isLoading ? <p>Loading videos…</p> : (
+            <VideoList
+              videos={videos}
+              sendingIds={sendingIds}
+              onSaved={replaceVideo}
+              onSend={sendDrafts}
+            />
+          )}
+        </section>
+      </div>
+      <section className="card">
+        <h2>Your channels</h2>
+        <ChannelList />
+      </section>
+    </div>
   );
 }

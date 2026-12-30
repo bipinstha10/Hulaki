@@ -23,8 +23,7 @@ export function ChannelList() {
   }
 
   return (
-    <section>
-      <h2>Your channels</h2>
+    <>
       {channels.length === 0 && <p>No channels are connected in Buffer.</p>}
       <ul>
         {channels.map((channel) => (
@@ -35,6 +34,6 @@ export function ChannelList() {
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }
