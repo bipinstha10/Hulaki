@@ -3,7 +3,7 @@ import type { Readable } from "node:stream";
 import { MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from "../constants/media.js";
 import type { MediaStorage } from "../interfaces/media-storage.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
-import { UnsupportedVideoError } from "../models/errors.js";
+import { UnsupportedVideoError, VideoNotFoundError } from "../models/errors.js";
 import type { Language, VideoWithPosts } from "../models/video.js";
 
 export interface VideoUpload {
@@ -36,5 +36,19 @@ export class VideoService {
 
       throw error;
     }
+  }
+
+  async list(): Promise<VideoWithPosts[]> {
+    return this.videos.list();
+  }
+
+  async find(id: string): Promise<VideoWithPosts> {
+    const video = await this.videos.findById(id);
+
+    if (!video) {
+      throw new VideoNotFoundError();
+    }
+
+    return video;
   }
 }

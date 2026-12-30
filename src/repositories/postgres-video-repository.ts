@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.js";
 import { posts, videos } from "../db/schema.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
@@ -26,6 +26,16 @@ export class PostgresVideoRepository implements VideoRepository {
 
       return { ...video, posts: savedPosts };
     });
+  }
+
+  async list(): Promise<VideoWithPosts[]> {
+    const allVideos = await this.database.select().from(videos).orderBy(desc(videos.createdAt));
+    const allPosts = await this.database.select().from(posts).orderBy(posts.service);
+
+    return allVideos.map((video) => ({
+      ...video,
+      posts: allPosts.filter((post) => post.videoId === video.id),
+    }));
   }
 
   async findById(id: string): Promise<VideoWithPosts | null> {

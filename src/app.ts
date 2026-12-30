@@ -1,5 +1,6 @@
 import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { MESSAGES } from "./constants/messages.js";
 import { addAuthRoutes } from "./handlers/auth-handler.js";
@@ -13,6 +14,7 @@ import type { VideoService } from "./services/video-service.js";
 export interface AppOptions {
   authService: AuthService;
   videoService: VideoService;
+  mediaDir: string;
   username: string;
   secureCookie: boolean;
 }
@@ -22,6 +24,7 @@ export async function buildApp(options: AppOptions) {
 
   await app.register(cookie);
   await app.register(multipart, { limits: { files: 1, fileSize: Infinity } });
+  await app.register(fastifyStatic, { serve: false });
   addErrorHandler(app);
   addCrossSiteCheck(app);
   addSignInGuard(app, options.authService);
@@ -31,7 +34,7 @@ export async function buildApp(options: AppOptions) {
   );
   app.get("/health", { config: { isPublic: true } }, async () => ({ status: "ok" }));
   addAuthRoutes(app, options);
-  addVideoRoutes(app, options.videoService);
+  addVideoRoutes(app, options);
 
   return app;
 }

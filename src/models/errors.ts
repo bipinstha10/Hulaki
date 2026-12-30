@@ -1,3 +1,5 @@
 export class UnsupportedVideoError extends Error {}
 
 export class VideoTooLargeError extends Error {}
+
+export class VideoNotFoundError extends Error {}

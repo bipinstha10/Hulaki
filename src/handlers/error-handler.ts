@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import { MESSAGES } from "../constants/messages.js";
-import { UnsupportedVideoError, VideoTooLargeError } from "../models/errors.js";
+import { UnsupportedVideoError, VideoNotFoundError, VideoTooLargeError } from "../models/errors.js";
 
 export function addErrorHandler(app: FastifyInstance) {
   app.setErrorHandler<FastifyError>(async (error, request, reply) => {
@@ -10,6 +10,10 @@ export function addErrorHandler(app: FastifyInstance) {
 
     if (error instanceof VideoTooLargeError) {
       return reply.code(413).send({ error: MESSAGES.videoTooLarge });
+    }
+
+    if (error instanceof VideoNotFoundError) {
+      return reply.code(404).send({ error: MESSAGES.videoNotFound });
     }
 
     if (error.statusCode && error.statusCode < 500) {

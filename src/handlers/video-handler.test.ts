@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,6 +9,7 @@ import { buildApp } from "../app.js";
 import { SESSION_COOKIE } from "../constants/auth.js";
 import { MESSAGES } from "../constants/messages.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
+import type { VideoWithPosts } from "../models/video.js";
 import { DiskMediaStorage } from "../repositories/disk-media-storage.js";
 import { PostgresSessionRepository } from "../repositories/postgres-session-repository.js";
 import { PostgresVideoRepository } from "../repositories/postgres-video-repository.js";
@@ -34,6 +35,7 @@ beforeAll(async () => {
   app = await buildApp({
     authService,
     videoService: new VideoService(new DiskMediaStorage(mediaDir), videos, MAX_TEST_BYTES),
+    mediaDir,
     username: owner.username,
     secureCookie: false,
   });
@@ -65,6 +67,10 @@ function videoForm(
   form.append("video", new Blob([content]), name);
 
   return form;
+}
+
+function get(url: string, headers: Record<string, string> = {}) {
+  return app.inject({ url, headers, cookies: { [SESSION_COOKIE]: token } });
 }
 
 test("an uploaded video is saved complete under a new name", async () => {
@@ -165,6 +171,7 @@ test("a failed database save removes the file", async () => {
   const before = await readdir(mediaDir);
   const brokenVideos: VideoRepository = {
     create: () => Promise.reject(new Error("database is down")),
+    list: () => Promise.resolve([]),
     findById: () => Promise.resolve(null),
   };
   const service = new VideoService(new DiskMediaStorage(mediaDir), brokenVideos);
@@ -177,4 +184,50 @@ test("a failed database save removes the file", async () => {
 
   await expect(saving).rejects.toThrow("database is down");
   expect(await readdir(mediaDir)).toEqual(before);
+});
+
+test("the list shows the newest video first, with its posts", async () => {
+  const older = (await upload(videoForm(new Uint8Array(10), "older.mp4"))).json();
+  const newer = (await upload(videoForm(new Uint8Array(10), "newer.mp4"))).json();
+  const list: VideoWithPosts[] = (await get("/api/videos")).json();
+  const ids = list.map((video) => video.id);
+
+  expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
+  expect(list.find((video) => video.id === newer.id)?.posts).toHaveLength(3);
+});
+
+test("one video can be opened by its id", async () => {
+  const { id } = (await upload(videoForm(new Uint8Array(10)))).json();
+
+  expect((await get(`/api/videos/${id}`)).json()).toMatchObject({ id, ...details });
+});
+
+test.each([randomUUID(), "not-an-id"])("video %s does not exist", async (id) => {
+  for (const url of [`/api/videos/${id}`, `/api/videos/${id}/file`]) {
+    const response = await get(url);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: MESSAGES.videoNotFound });
+  }
+});
+
+test("the preview sends the whole video or just the requested part", async () => {
+  const content = new Uint8Array(randomBytes(1000));
+  const { id } = (await upload(videoForm(content))).json();
+  const whole = await get(`/api/videos/${id}/file`);
+  const part = await get(`/api/videos/${id}/file`, { range: "bytes=100-199" });
+
+  expect(whole.statusCode).toBe(200);
+  expect(whole.headers["content-type"]).toBe("video/mp4");
+  expect(whole.rawPayload.equals(content)).toBe(true);
+  expect(part.statusCode).toBe(206);
+  expect(part.headers["content-range"]).toBe("bytes 100-199/1000");
+  expect(part.rawPayload.equals(content.subarray(100, 200))).toBe(true);
+});
+
+test("the list and the preview need sign-in", async () => {
+  const { id } = (await upload(videoForm(new Uint8Array(10)))).json();
+
+  expect((await app.inject({ url: "/api/videos" })).statusCode).toBe(401);
+  expect((await app.inject({ url: `/api/videos/${id}/file` })).statusCode).toBe(401);
 });

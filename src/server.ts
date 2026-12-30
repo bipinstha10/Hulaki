@@ -1,3 +1,4 @@
+import path from "node:path";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { HOST } from "./constants/http.js";
@@ -19,6 +20,7 @@ const app = await buildApp({
     new DiskMediaStorage(config.mediaDir),
     new PostgresVideoRepository(database),
   ),
+  mediaDir: path.resolve(config.mediaDir),
   username: config.username,
   secureCookie: config.isProduction,
 });

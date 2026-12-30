@@ -9,5 +9,6 @@ export const MESSAGES = {
   videoTooLarge: "The video is larger than 1 GB.",
   invalidRequest: "The request is not valid.",
   serverError: "Something went wrong.",
+  videoNotFound: "This video does not exist.",
   notFound: "Not found.",
 } as const;

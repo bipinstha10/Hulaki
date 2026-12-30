@@ -22,7 +22,7 @@ const videoService = new VideoService(
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildApp({ authService, videoService, username: owner.username, secureCookie: false });
+  app = await buildApp({ authService, videoService, mediaDir: tmpdir(), username: owner.username, secureCookie: false });
 });
 
 afterAll(async () => {
@@ -86,7 +86,7 @@ test("signing in opens protected routes until signing out", async () => {
 });
 
 test("the cookie is marked secure in production", async () => {
-  const productionApp = await buildApp({ authService, videoService, username: owner.username, secureCookie: true });
+  const productionApp = await buildApp({ authService, videoService, mediaDir: tmpdir(), username: owner.username, secureCookie: true });
   const response = await productionApp.inject({
     method: "POST",
     url: "/api/login",
