@@ -1,5 +1,5 @@
 import type { Channel } from "../../src/models/channel";
-import type { Service } from "../../src/models/post";
+import type { PostMode, Service } from "../../src/models/post";
 import type { VideoChanges, VideoWithPosts } from "../../src/models/video";
 
 export type Video = Omit<VideoWithPosts, "createdAt" | "assetUploadedAt"> & {
@@ -45,6 +45,6 @@ export const api = {
   videos: () => request<Video[]>("GET", "/api/videos"),
   updateVideo: (id: string, changes: VideoEdits) =>
     request<Video>("PATCH", `/api/videos/${id}`, changes),
-  createDrafts: (id: string, services: Service[]) =>
-    request<Video>("POST", `/api/videos/${id}/drafts`, { services }),
+  sendPosts: (id: string, services: Service[], mode: PostMode) =>
+    request<Video>("POST", `/api/videos/${id}/drafts`, { services, mode }),
 };

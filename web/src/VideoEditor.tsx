@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { MAX_TITLE_LENGTH } from "../../src/constants/limits";
 import { YOUTUBE_CATEGORIES } from "../../src/constants/youtube";
-import type { Service } from "../../src/models/post";
+import type { PostMode, Service } from "../../src/models/post";
 import { LANGUAGES, YOUTUBE_TYPES, type Language, type YoutubeType } from "../../src/models/video";
 import { api, type Video, type VideoEdits } from "./api";
 import { CaptionFields } from "./CaptionFields";
 import { CATEGORY_NAMES, LANGUAGE_NAMES, YOUTUBE_TYPE_NAMES } from "./labels";
 import { LIST_HREF } from "./navigation";
-import { canSend, isChosen, type ChannelChoices } from "./sending";
+import { canQueue, canSend, describeQueueing, isChosen, type ChannelChoices } from "./sending";
 import { SendPanel } from "./SendPanel";
 
 function readFields(video: Video) {
@@ -41,7 +41,7 @@ interface VideoEditorProps {
   video: Video;
   isSending: boolean;
   onSaved: (video: Video) => void;
-  onSend: (services: Service[]) => Promise<void>;
+  onSend: (services: Service[], mode: PostMode) => Promise<void>;
   onUnsavedChange: (hasUnsavedChanges: boolean) => void;
 }
 
@@ -72,6 +72,7 @@ export function VideoEditor({
   const chosen = video.posts
     .filter((post) => isChosen(post, choices))
     .map(({ service }) => service);
+  const queueable = chosen.filter(canQueue);
 
   useEffect(() => {
     if (!isChanged) {
@@ -124,15 +125,21 @@ export function VideoEditor({
     }
   }
 
-  async function send() {
+  async function send(services: Service[], mode: PostMode) {
     setError("");
 
     try {
-      await onSend(chosen);
+      await onSend(services, mode);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
       setChoices({});
+    }
+  }
+
+  function addToQueue() {
+    if (window.confirm(describeQueueing(chosen))) {
+      send(queueable, "queue");
     }
   }
 
@@ -161,15 +168,26 @@ export function VideoEditor({
             {isSaving ? "Saving…" : "Save"}
           </button>
           {(isSending || video.posts.some(canSend)) && (
-            <button
-              type="button"
-              className={isChanged ? "quiet" : undefined}
-              disabled={isChanged || isBusy || chosen.length === 0}
-              title={isChanged ? "Save your changes first" : undefined}
-              onClick={send}
-            >
-              {isSending ? "Sending…" : "Send drafts"}
-            </button>
+            <>
+              <button
+                type="button"
+                className="quiet"
+                disabled={isChanged || isBusy || queueable.length === 0}
+                title={isChanged ? "Save your changes first" : undefined}
+                onClick={addToQueue}
+              >
+                Add to queue
+              </button>
+              <button
+                type="button"
+                className={isChanged ? "quiet" : undefined}
+                disabled={isChanged || isBusy || chosen.length === 0}
+                title={isChanged ? "Save your changes first" : undefined}
+                onClick={() => send(chosen, "draft")}
+              >
+                {isSending ? "Sending…" : "Send drafts"}
+              </button>
+            </>
           )}
         </div>
       </div>

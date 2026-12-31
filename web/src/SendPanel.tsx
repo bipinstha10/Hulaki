@@ -1,6 +1,6 @@
 import type { Service } from "../../src/models/post";
 import type { Video } from "./api";
-import { SERVICE_NAMES, STATUS_NAMES } from "./labels";
+import { nameStatus, SERVICE_NAMES } from "./labels";
 import { canSend, isChosen, type ChannelChoices } from "./sending";
 
 interface SendPanelProps {
@@ -27,7 +27,7 @@ export function SendPanel({ video, choices, isSending, onChoose }: SendPanelProp
               <strong>{SERVICE_NAMES[post.service]}</strong>
             </label>
             <small role="status" data-status={post.status}>
-              {STATUS_NAMES[post.status]}
+              {nameStatus(post)}
             </small>
             {post.error && <p role="alert">{post.error}</p>}
           </li>

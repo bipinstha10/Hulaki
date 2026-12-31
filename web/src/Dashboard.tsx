@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Service } from "../../src/models/post";
+import type { PostMode, Service } from "../../src/models/post";
 import { api, type Video } from "./api";
 import { ChannelList } from "./ChannelList";
 import { readOpenVideoId, videoHref } from "./navigation";
@@ -32,11 +32,11 @@ export function Dashboard() {
     setVideos((current) => current.map((video) => (video.id === saved.id ? saved : video)));
   }
 
-  async function sendDrafts(id: string, services: Service[]) {
+  async function sendPosts(id: string, services: Service[], mode: PostMode) {
     setSendingIds((current) => [...current, id]);
 
     try {
-      await api.createDrafts(id, services);
+      await api.sendPosts(id, services, mode);
     } finally {
       await refresh();
       setSendingIds((current) => current.filter((sendingId) => sendingId !== id));
@@ -108,7 +108,7 @@ export function Dashboard() {
             openVideo.posts.some(({ status }) => status === "sending")
           }
           onSaved={replaceVideo}
-          onSend={(services) => sendDrafts(openVideo.id, services)}
+          onSend={(services, mode) => sendPosts(openVideo.id, services, mode)}
           onUnsavedChange={(isUnsaved) => {
             hasUnsavedChanges.current = isUnsaved;
           }}

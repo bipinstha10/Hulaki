@@ -2,18 +2,19 @@
 
 **One video, delivered everywhere.**
 
-Hulaki (हुलाकी, "postal carrier" in Nepali) is a private web app for one person. Upload a video once, write the captions, and Hulaki saves it as a draft for YouTube, TikTok and Instagram through [Buffer](https://buffer.com). You check the drafts in Buffer and publish them there.
+Hulaki (हुलाकी, "postal carrier" in Nepali) is a private web app for one person. Upload a video once, write the captions, and Hulaki sends it to YouTube, TikTok and Instagram through [Buffer](https://buffer.com). Save it as drafts to check and publish in Buffer, or add it to the Buffer queue.
 
 ## What it does
 
 - Uploads MP4, MOV, M4V and WebM videos up to 1 GB
 - Uses one caption for every channel, or a different one for each
-- Sends drafts only to the channels you choose and shows each channel's status
+- Sends only to the channels you choose, as drafts or queued posts, and shows each channel's status
+- Keeps YouTube out of the queue for now, because Buffer has paused automatic YouTube posts on its Free plan
 - Lets one channel fail without stopping the others, and retries only what failed
 - Asks you to check Buffer first when a result is unclear, to avoid double posts
 - Works on phones and computers
 
-Not built yet: captions drafted by AI, adding posts to Buffer's queue, and a production setup.
+Not built yet: captions drafted by AI and a production setup.
 
 ## Built with
 
@@ -64,7 +65,7 @@ You need:
 
 6. Open <http://127.0.0.1:5173> and sign in with your `APP_USERNAME` and `APP_PASSWORD`.
 
-> **Send drafts** creates real drafts in your Buffer account, also during development.
+> **Send drafts** creates real drafts in your Buffer account, also during development. **Add to queue** creates real posts that Buffer publishes at the next queue time.
 
 ## Settings
 

@@ -1,5 +1,5 @@
 import type { YOUTUBE_CATEGORIES } from "../../src/constants/youtube";
-import type { PostStatus, Service } from "../../src/models/post";
+import type { Post, PostStatus, Service } from "../../src/models/post";
 import type { Language, YoutubeType } from "../../src/models/video";
 
 export const SERVICE_NAMES: Record<Service, string> = {
@@ -14,12 +14,16 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   both: "Nepali and English",
 };
 
-export const STATUS_NAMES: Record<PostStatus, string> = {
+const STATUS_NAMES: Record<PostStatus, string> = {
   pending: "Not sent",
   sending: "Sending…",
   sent: "In Buffer",
   failed: "Failed",
 };
+
+export function nameStatus({ status, mode }: Post) {
+  return status === "sent" && mode === "queue" ? "Added to queue" : STATUS_NAMES[status];
+}
 
 export const YOUTUBE_TYPE_NAMES: Record<YoutubeType, string> = {
   short: "Short",

@@ -1,19 +1,19 @@
 import type { Post } from "../../src/models/post";
 import type { Video } from "./api";
 import { PostmanLogo } from "./art/PostmanLogo";
-import { SERVICE_NAMES, STATUS_NAMES } from "./labels";
+import { nameStatus, SERVICE_NAMES } from "./labels";
 import { videoHref } from "./navigation";
 
 function VideoStatus({ posts }: { posts: Post[] }) {
   const [first] = posts;
 
-  if (first && posts.every(({ status }) => status === first.status)) {
-    return <span data-status={first.status}>{STATUS_NAMES[first.status]}</span>;
+  if (first && posts.every((post) => nameStatus(post) === nameStatus(first))) {
+    return <span data-status={first.status}>{nameStatus(first)}</span>;
   }
 
-  return posts.map(({ id, service, status }) => (
-    <span key={id} data-status={status}>
-      {SERVICE_NAMES[service]}: {STATUS_NAMES[status]}
+  return posts.map((post) => (
+    <span key={post.id} data-status={post.status}>
+      {SERVICE_NAMES[post.service]}: {nameStatus(post)}
     </span>
   ));
 }
