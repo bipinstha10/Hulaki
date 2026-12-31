@@ -196,7 +196,7 @@ export class BufferPublisher implements Publisher {
       text: draft.caption,
       schedulingType: "automatic",
       mode: "addToQueue",
-      saveToDraft: true,
+      saveToDraft: draft.mode === "draft",
       assets: [{ video: { id: draft.assetId } }],
       metadata: buildMetadata(draft),
     });

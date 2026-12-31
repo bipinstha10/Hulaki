@@ -1,7 +1,8 @@
-import type { Service } from "./post.js";
+import type { PostMode, Service } from "./post.js";
 import type { YoutubeType } from "./video.js";
 
 export interface Draft {
+  mode: PostMode;
   channelId: string;
   service: Service;
   assetId: string;

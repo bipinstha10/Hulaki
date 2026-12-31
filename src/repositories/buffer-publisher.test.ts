@@ -198,6 +198,7 @@ test("the key is never sent to another address", async () => {
 });
 
 const draft: Draft = {
+  mode: "draft",
   channelId: "c1",
   service: "youtube",
   assetId: "a1",
@@ -244,6 +245,17 @@ test.each([
 
   expect(input.saveToDraft).toBe(true);
   expect(input.metadata).toEqual(metadata);
+});
+
+test("a queued post is not saved as a draft", async () => {
+  reply = { status: 200, body: JSON.stringify({ data: { createPost: { post: { id: "p1" } } } }) };
+
+  await publisher.createDraft({ ...draft, service: "tiktok", mode: "queue" });
+
+  const { input } = JSON.parse(received.body.toString()).variables;
+
+  expect(input.saveToDraft).toBe(false);
+  expect(input.mode).toBe("addToQueue");
 });
 
 test("Buffer's reason for refusing a post is passed on", async () => {

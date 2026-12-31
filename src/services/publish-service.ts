@@ -91,6 +91,7 @@ export class PublishService {
 
         try {
           bufferPostId = await this.publisher.createDraft({
+            mode: "draft",
             channelId: channels.find(({ service }) => service === post.service)!.id,
             service: post.service,
             assetId,
