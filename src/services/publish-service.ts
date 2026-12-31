@@ -1,11 +1,11 @@
-import { ASSET_REUSE_MS } from "../constants/buffer.js";
+import { ASSET_REUSE_MS, QUEUE_BLOCKED_SERVICES } from "../constants/buffer.js";
 import { MESSAGES } from "../constants/messages.js";
 import type { MediaStorage } from "../interfaces/media-storage.js";
 import type { Publisher } from "../interfaces/publisher.js";
 import type { VideoRepository } from "../interfaces/video-repository.js";
 import type { Channel } from "../models/channel.js";
 import { PostNotAllowedError, PublisherError, VideoNotFoundError } from "../models/errors.js";
-import type { Post, Service } from "../models/post.js";
+import type { Post, PostMode, Service } from "../models/post.js";
 import type { VideoWithPosts } from "../models/video.js";
 
 type LogError = (error: unknown) => void;
@@ -30,7 +30,12 @@ export class PublishService {
     return this.ensureAsset(await this.find(id));
   }
 
-  async createDrafts(id: string, services: Service[], logError: LogError): Promise<VideoWithPosts> {
+  async sendPosts(
+    id: string,
+    services: Service[],
+    mode: PostMode,
+    logError: LogError,
+  ): Promise<VideoWithPosts> {
     const video = await this.find(id);
     const { title } = video;
     const posts = video.posts.filter(
@@ -40,6 +45,10 @@ export class PublishService {
 
     if (posts.length === 0) {
       throw new PostNotAllowedError(MESSAGES.alreadySent);
+    }
+
+    if (mode === "queue" && posts.some(({ service }) => QUEUE_BLOCKED_SERVICES.includes(service))) {
+      throw new PostNotAllowedError(MESSAGES.queueNotAvailable);
     }
 
     if (!title) {
@@ -56,7 +65,7 @@ export class PublishService {
       throw new PostNotAllowedError(MESSAGES.channelNotConnected);
     }
 
-    const claimed = await this.videos.claimPosts(posts.map((post) => post.id), "draft");
+    const claimed = await this.videos.claimPosts(posts.map((post) => post.id), mode);
 
     if (claimed.length === 0) {
       throw new PostNotAllowedError(MESSAGES.alreadySent);
@@ -64,14 +73,21 @@ export class PublishService {
 
     const current = await this.find(id);
 
-    await this.sendDrafts({ ...current, title: current.title ?? title }, claimed, channels, logError);
+    await this.sendClaimed(
+      { ...current, title: current.title ?? title },
+      claimed,
+      mode,
+      channels,
+      logError,
+    );
 
     return this.find(id);
   }
 
-  private async sendDrafts(
+  private async sendClaimed(
     video: VideoWithPosts & { title: string },
     posts: Post[],
+    mode: PostMode,
     channels: Channel[],
     logError: LogError,
   ) {
@@ -80,7 +96,7 @@ export class PublishService {
     try {
       assetId = await this.ensureAsset(video);
     } catch (error) {
-      await Promise.all(posts.map((post) => this.saveFailure(post, error)));
+      await Promise.all(posts.map((post) => this.saveFailure(post, mode, error)));
 
       throw error;
     }
@@ -91,7 +107,7 @@ export class PublishService {
 
         try {
           bufferPostId = await this.publisher.createDraft({
-            mode: "draft",
+            mode,
             channelId: channels.find(({ service }) => service === post.service)!.id,
             service: post.service,
             assetId,
@@ -105,12 +121,12 @@ export class PublishService {
         } catch (error) {
           logError(error);
 
-          return this.saveFailure(post, error);
+          return this.saveFailure(post, mode, error);
         }
 
         await this.videos.savePostResult(post.id, {
           status: "sent",
-          mode: "draft",
+          mode,
           bufferPostId,
           error: null,
         });
@@ -118,10 +134,10 @@ export class PublishService {
     );
   }
 
-  private saveFailure(post: Post, error: unknown) {
+  private saveFailure(post: Post, mode: PostMode, error: unknown) {
     return this.videos.savePostResult(post.id, {
       status: "failed",
-      mode: "draft",
+      mode,
       bufferPostId: null,
       error: error instanceof PublisherError ? error.message : MESSAGES.serverError,
     });

@@ -628,6 +628,74 @@ test("only the chosen channels are sent, and the others can follow later", async
   expect(publisher.drafts).toHaveLength(3);
 });
 
+function sendPosts(id: string, payload: object) {
+  return app.inject({
+    method: "POST",
+    url: `/api/videos/${id}/drafts`,
+    payload,
+    headers: sameSite,
+    cookies: { [SESSION_COOKIE]: token },
+  });
+}
+
+test("queue mode reaches Buffer and is saved on each post", async () => {
+  const { id } = await uploadReady();
+
+  publisher.drafts.length = 0;
+  publisher.failing = "instagram";
+
+  const response = await sendPosts(id, { services: ["tiktok", "instagram"], mode: "queue" });
+
+  publisher.failing = null;
+
+  const posts: Post[] = response.json().posts;
+
+  expect(response.statusCode).toBe(200);
+  expect(publisher.drafts).toEqual([
+    expect.objectContaining({ service: "tiktok", mode: "queue" }),
+  ]);
+  expect(posts.find(({ service }) => service === "tiktok")).toMatchObject({
+    status: "sent",
+    mode: "queue",
+  });
+  expect(posts.find(({ service }) => service === "instagram")).toMatchObject({
+    status: "failed",
+    mode: "queue",
+  });
+});
+
+test("a request without a mode only creates a draft", async () => {
+  const { id } = await uploadReady();
+
+  publisher.drafts.length = 0;
+
+  expect((await sendPosts(id, { services: ["tiktok"] })).statusCode).toBe(200);
+  expect(publisher.drafts).toEqual([expect.objectContaining({ mode: "draft" })]);
+});
+
+test("YouTube is refused in queue mode before anything is sent", async () => {
+  const { id } = await uploadReady();
+  const uploadsBefore = publisher.uploads.length;
+
+  publisher.drafts.length = 0;
+
+  const response = await sendPosts(id, { services: ["youtube", "tiktok"], mode: "queue" });
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toEqual({ error: MESSAGES.queueNotAvailable });
+  expect(publisher.uploads).toHaveLength(uploadsBefore);
+  expect(publisher.drafts).toHaveLength(0);
+  expect((await videos.findById(id))!.posts.every(({ status }) => status === "pending")).toBe(true);
+});
+
+test("an unknown mode is refused", async () => {
+  const { id } = await uploadReady();
+  const response = await sendPosts(id, { services: ["tiktok"], mode: "now" });
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ error: MESSAGES.invalidRequest });
+});
+
 test.each([[[]], [["facebook"]]])("the channels %j are refused", async (services) => {
   const { id } = await uploadReady();
   const response = await createDrafts(id, services);
